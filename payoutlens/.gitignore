@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+*.db*
+.env*
+settings.local.bat
+.coverage
+.pytest_cache/
+*.log
+private/
+
+.ruff_cache/

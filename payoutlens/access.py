@@ -1,0 +1,352 @@
+"""Instance owner, business-scoped staff, and isolated temporary interview sessions."""
+
+import hashlib
+import os
+import re
+import secrets
+import sqlite3
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
+from pathlib import Path
+from typing import Literal
+
+from argon2 import PasswordHasher
+from argon2.exceptions import VerificationError
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import Field, SecretStr
+
+from database import default_file
+from engine import Strict
+
+current = ContextVar("business_id", default="home")
+actor = ContextVar("principal", default="local")
+hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
+router = APIRouter(prefix="/api/access", tags=["Accounts"])
+COOKIE = "pl_session"
+TTL = 8 * 3600
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS orgs (id TEXT PRIMARY KEY,title TEXT NOT NULL);
+INSERT OR IGNORE INTO orgs VALUES ('home','Primary business');
+CREATE TABLE IF NOT EXISTS users (
+ name TEXT PRIMARY KEY, password TEXT NOT NULL, role TEXT NOT NULL, org TEXT NOT NULL,
+ active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS sessions (
+ digest TEXT PRIMARY KEY, name TEXT NOT NULL, org TEXT NOT NULL, expiry INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS failures (stamp INTEGER NOT NULL);
+"""
+
+
+class Credentials(Strict):
+    username: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,39}$")
+    password: SecretStr = Field(min_length=12, max_length=128)
+
+
+class Staff(Credentials):
+    role: Literal["bookkeeper", "viewer"]
+
+
+class NewCompany(Strict):
+    title: str = Field(min_length=1, max_length=60, pattern=r"\S")
+
+
+class SelectCompany(Strict):
+    id: str = Field(pattern=r"^(home|[a-f0-9]{24})$")
+
+
+def demo():
+    return os.getenv("PAYOUT_DEMO_ONLY") == "1"
+
+
+def public_host():
+    return (os.getenv("RENDER_EXTERNAL_HOSTNAME") or os.getenv("PAYOUT_PUBLIC_HOST") or "").lower()
+
+
+def file_for(org):
+    base = default_file()
+    if org == "home":
+        return base
+    if not re.fullmatch(r"[a-f0-9]{24}", org):
+        raise ValueError("Invalid company identifier")
+    return base.parent / (base.name + ".workspaces") / (org + ".db")
+
+
+def catalog_path():
+    db = default_file()
+    db.parent.mkdir(parents=True, exist_ok=True)
+    return db.with_name(db.name + (".demo-sessions" if demo() else ".accounts"))
+
+
+@contextmanager
+def catalog():
+    db = sqlite3.connect(catalog_path(), timeout=6)
+    db.row_factory = sqlite3.Row
+    try:
+        with db:
+            yield db
+    finally:
+        db.close()
+
+
+def setup():
+    if os.getenv("RENDER") and not demo():
+        raise RuntimeError("This Render configuration is for temporary demonstrations only.")
+    if public_host() and not demo():
+        raise RuntimeError("Remote hosting requires the isolated demo profile.")
+    with catalog() as db:
+        db.executescript(SCHEMA)
+
+
+def companies():
+    if demo():
+        return []
+    with catalog() as conn:
+        return [r[0] for r in conn.execute("SELECT id FROM orgs")]
+
+
+def session_key(request):
+    return hashlib.sha256(request.cookies.get(COOKIE, "").encode()).hexdigest()
+
+
+def identify(request):
+    if not request.cookies.get(COOKIE):
+        return None
+    with catalog() as db:
+        row = db.execute(
+            """SELECT s.org,s.name,s.expiry,u.role,u.active,u.org AS allowed
+        FROM sessions s LEFT JOIN users u ON s.name=u.name WHERE digest=? AND expiry>?""",
+            (session_key(request), time.time()),
+        ).fetchone()
+        if not row:
+            return None
+        if demo():
+            return dict(username="Guest", org=row["org"], role="demo", title="Private demo session")
+        if not row["active"] or row["role"] != "owner" and row["allowed"] != row["org"]:
+            return None
+        org = db.execute("SELECT title FROM orgs WHERE id=?", (row["org"],)).fetchone()
+        if org:
+            return dict(username=row["name"], role=row["role"], org=row["org"], title=org[0])
+
+
+def session_info(person):
+    if not person:
+        with catalog() as db:
+            first = not db.execute("SELECT 1 FROM users LIMIT 1").fetchone()
+        return {"authenticated": False, "setup": first and not demo(), "temporary": demo()}
+    orgs = []
+    if person["role"] == "owner":
+        with catalog() as db:
+            orgs = [dict(row) for row in db.execute("SELECT * FROM orgs ORDER BY rowid")]
+    return {"authenticated": True, "temporary": demo(), "companies": orgs, **person}
+
+
+def issue(db, response, name, org):
+    raw = secrets.token_urlsafe(32)
+    life = 3600 if demo() else TTL
+    db.execute(
+        "INSERT INTO sessions VALUES (?,?,?,?)",
+        (hashlib.sha256(raw.encode()).hexdigest(), name, org, int(time.time()) + life),
+    )
+    response.set_cookie(
+        COOKIE,
+        raw,
+        max_age=life,
+        httponly=True,
+        secure=bool(public_host()),
+        samesite="strict",
+        path="/",
+    )
+
+
+def cleanup(db):
+    if demo():
+        for row in db.execute("SELECT org FROM sessions WHERE expiry<=?", (time.time(),)):
+            file = file_for(row[0])
+            for suffix in ["", "-wal", "-shm"]:
+                try:
+                    Path(str(file) + suffix).unlink(missing_ok=True)
+                except OSError:
+                    pass
+    db.execute("DELETE FROM sessions WHERE expiry<=?", (time.time(),))
+
+
+def owner(request):
+    if request.state.person["role"] != "owner":
+        raise HTTPException(403, "Only the owner can manage team access.")
+
+
+@router.get("/session")
+def status(request: Request):
+    return session_info(request.state.person)
+
+
+@router.post("/demo")
+def temporary(request: Request, response: Response):
+    if not demo():
+        raise HTTPException(404, "Temporary demo mode is off.")
+    if request.state.person:
+        return {"ok": True}
+    with catalog() as db:
+        db.execute("BEGIN IMMEDIATE")
+        cleanup(db)
+        if db.execute("SELECT count(*) FROM sessions").fetchone()[0] >= 100:
+            raise HTTPException(429, "The demo is busy. Please try again later.")
+        issue(db, response, "Guest", secrets.token_hex(12))
+    return {"ok": True}
+
+
+@router.post("/setup", status_code=201)
+def bootstrap(data: Credentials, response: Response):
+    if demo() or public_host():
+        raise HTTPException(403, "Owner setup is local only.")
+    with catalog() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+            raise HTTPException(409, "An owner already exists.")
+        name = data.username.lower()
+        db.execute(
+            "INSERT INTO users VALUES(?,?,'owner','home',1)",
+            (name, hasher.hash(data.password.get_secret_value())),
+        )
+        issue(db, response, name, "home")
+    return {"ok": True}
+
+
+@router.post("/login")
+def login(data: Credentials, response: Response):
+    if demo():
+        raise HTTPException(403, "Use a temporary session.")
+    name = data.username.lower()
+    with catalog() as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM failures WHERE stamp<?", (time.time() - 60,))
+        if db.execute("SELECT count(*) FROM failures").fetchone()[0] >= 12:
+            raise HTTPException(429, "Wait a minute before trying again.")
+        user = db.execute("SELECT * FROM users WHERE name=? AND active=1", (name,)).fetchone()
+        if user:
+            try:
+                valid = hasher.verify(user["password"], data.password.get_secret_value())
+            except VerificationError:
+                valid = False
+        else:
+            hasher.hash(data.password.get_secret_value())
+            valid = False
+        if valid:
+            cleanup(db)
+            issue(db, response, name, user["org"])
+            return {"ok": True}
+        db.execute("INSERT INTO failures VALUES(?)", (int(time.time()),))
+    raise HTTPException(401, "Check your sign-in details.")
+
+
+@router.post("/logout")
+def logout(request: Request, response: Response):
+    with catalog() as db:
+        db.execute("UPDATE sessions SET expiry=0 WHERE digest=?", (session_key(request),))
+        cleanup(db)
+    response.delete_cookie(COOKIE, path="/")
+    return {"ok": True}
+
+
+@router.post("/companies", status_code=201)
+def add_org(request: Request, data: NewCompany):
+    owner(request)
+    key = secrets.token_hex(12)
+    with catalog() as db:
+        db.execute("INSERT INTO orgs VALUES(?,?)", (key, data.title.strip()))
+    return {"id": key, "title": data.title.strip()}
+
+
+@router.post("/switch")
+def switch(request: Request, data: SelectCompany):
+    owner(request)
+    with catalog() as db:
+        if not db.execute("SELECT 1 FROM orgs WHERE id=?", (data.id,)).fetchone():
+            raise HTTPException(404, "Unknown company.")
+        db.execute("UPDATE sessions SET org=? WHERE digest=?", (data.id, session_key(request)))
+    return {"ok": True}
+
+
+@router.get("/team")
+def team(request: Request):
+    owner(request)
+    with catalog() as db:
+        return [
+            dict(u)
+            for u in db.execute(
+                "SELECT name,role,active FROM users WHERE org=? AND role!='owner' ORDER BY name",
+                (current.get(),),
+            )
+        ]
+
+
+@router.post("/team", status_code=201)
+def add_staff(request: Request, data: Staff):
+    owner(request)
+    with catalog() as db:
+        try:
+            db.execute(
+                "INSERT INTO users VALUES(?,?,?,?,1)",
+                (
+                    data.username.lower(),
+                    hasher.hash(data.password.get_secret_value()),
+                    data.role,
+                    current.get(),
+                ),
+            )
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "That username is already taken.") from None
+    return {"ok": True}
+
+
+@router.delete("/team/{name}")
+def revoke(request: Request, name: str):
+    owner(request)
+    with catalog() as db:
+        changed = db.execute(
+            "UPDATE users SET active=0 WHERE name=? AND role!='owner' AND org=?",
+            (name.lower(), current.get()),
+        )
+        if not changed.rowcount:
+            raise HTTPException(404, "Unknown team member.")
+        db.execute("DELETE FROM sessions WHERE name=?", (name.lower(),))
+    return {"ok": True}
+
+
+def permitted(person, path, method):
+    if path in {
+        "/api/health",
+        "/api/access/session",
+        "/api/access/setup",
+        "/api/access/login",
+        "/api/access/demo",
+        "/api/access/logout",
+    }:
+        return True
+    if not path.startswith("/api/"):
+        return True
+    if not person:
+        return False
+    role = person["role"]
+    if role == "owner":
+        return True
+    if path.startswith("/api/access/"):
+        return False
+    if role == "demo":
+        if (
+            path.startswith("/api/books/business")
+            or path in {"/api/sandbox", "/api/import", "/api/storage/sync", "/api/payouts"}
+            and method != "GET"
+        ):
+            return False
+        return not path.endswith(("/snapshot", "/scan"))
+    if method in ("GET", "HEAD"):
+        return True
+    if role == "viewer":
+        return method == "POST" and (
+            path.endswith(("/forecast", "/recovery", "/ask", "/preview")) or path == "/api/analyze"
+        )
+    return (
+        not path.endswith(("/snapshot", "/settings", "/reset-demo", "/reverse", "/sync"))
+        and path != "/api/sandbox"
+    )

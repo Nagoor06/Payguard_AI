@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>PayoutLens | Business overview</title>
+    <link rel="icon" href="/assets/mark.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="stylesheet" href="/assets/desk.css" />
+    <script src="/assets/lib/chart.js" defer></script>
+    <script src="/assets/lib/icons.js" defer></script>
+    <link rel="stylesheet" href="/assets/plus.css" />
+    <script src="/assets/access.js" defer></script>
+    <script src="/assets/app.js" defer></script>
+    <script src="/assets/desk.js" defer></script>
+  </head>
+  <body class="locked">
+    <div id="gate">Opening PayoutLens…</div>
+    <div id="mobileCover" data-cmd="menu"></div>
+    <div id="rail" inert>
+      <a href="#overview" class="wordmark"
+        ><img src="/assets/mark.svg" alt="" width="34" height="34" />PayoutLens</a
+      >
+      <button id="workspace" data-cmd="switch"></button>
+      <div id="destinations" role="navigation" aria-label="Workspace"></div>
+      <div class="railBottom">
+        <button id="profileButton" data-cmd="account">
+          <span data-l="shield-check"></span
+          ><span class="roleBadge"><b id="profileName"></b><small id="roleText"></small></span>
+        </button>
+        <a href="/docs" target="_blank" rel="noopener"
+          ><span data-l="square-code"></span>API docs<span class="right" data-l="arrow-up-right"></span
+        ></a>
+        <button data-cmd="settings"><span data-l="settings-2"></span>Business settings</button>
+        <button id="cloudButton">
+          <span data-l="cloud"></span><span id="storageText">Storage</span><i class="right liveDot"></i>
+        </button>
+      </div>
+    </div>
+    <div class="area" inert>
+      <div class="toolbar">
+        <button class="ic hamburger" data-cmd="menu" aria-label="Open navigation">
+          <span data-l="menu"></span>
+        </button>
+        <button id="find" data-cmd="search" aria-label="Search records">
+          <span data-l="search"></span><span class="wide">Search invoices, transactions, payouts</span
+          ><span class="narrow">Search</span><kbd>Ctrl K</kbd>
+        </button>
+        <div class="right flex">
+          <button class="assistant" data-cmd="assistant" aria-label="Ask PayoutLens">
+            <span data-l="sparkles"></span><span class="wide">Ask PayoutLens</span>
+          </button>
+          <button id="bell" class="ic" data-cmd="alerts" aria-label="Open alerts">
+            <span data-l="bell"></span><i></i>
+          </button>
+          <button class="primary createBtn" data-cmd="create">
+            <span data-l="plus"></span>Create<span data-l="chevron-down"></span>
+          </button>
+        </div>
+      </div>
+      <div id="stage" role="main" aria-live="polite"><p>Preparing the workspace…</p></div>
+      <div id="payoutView" hidden>
+        <div class="layout">
+          <aside>
+            <div class="flex queueTop">
+              <h2>Payouts <span id="total"></span></h2>
+              <button class="primary right" id="create"><span data-icon="plus"></span>New payout</button>
+            </div>
+            <div class="filters">
+              <label class="search"
+                ><span data-icon="search"></span
+                ><input id="search" placeholder="Search by name or ID" aria-label="Search payouts"
+              /></label>
+              <select id="filter" aria-label="Filter payouts">
+                <option value="">All payouts</option>
+                <option value="mine">My imports</option>
+                <option value="sample">Examples</option>
+                <option value="review">Flagged</option>
+                <option value="unknown">Missing evidence</option>
+                <option value="clear">Matched</option>
+                <option value="follow_up">Follow-up</option>
+                <option value="reviewed">Reviewed</option>
+              </select>
+            </div>
+            <nav id="queue" aria-label="Payouts"></nav>
+            <div class="tips">
+              <b>Try your own data</b>
+              <p>Import one payout at a time or add the records by hand.</p>
+              <a href="/api/template.csv" download><span data-icon="download"></span>Get CSV template</a>
+            </div>
+          </aside>
+          <main id="main" aria-live="polite"><p>Loading your payouts…</p></main>
+        </div>
+      </div>
+    </div>
+    <dialog id="sheet"></dialog>
+    <div id="toast" role="status" hidden></div>
+
+    <dialog id="newDialog" aria-labelledby="newTitle">
+      <div class="modalHead">
+        <h2 id="newTitle">New payout</h2>
+        <button type="button" class="exit" aria-label="Close" data-close data-icon="close"></button>
+      </div>
+      <div class="tabs" id="modes">
+        <button data-mode="manual" class="active">Enter records</button
+        ><button data-mode="file">CSV or JSON</button><button data-mode="sandbox">Sandbox APIs</button>
+      </div>
+      <form id="entry">
+        <div class="modalBody">
+          <section id="baseFields">
+            <div class="grid3">
+              <label
+                >Payout name<input id="name" required maxlength="80" placeholder="Friday orders"
+              /></label>
+              <label
+                >Payout ID<input id="payoutID" required maxlength="64" placeholder="po_701"
+              /></label>
+              <label
+                >Bank deposit (USD)<input id="bank" required inputmode="decimal" placeholder="0.00"
+              /></label>
+            </div>
+          </section>
+          <section id="manual">
+            <div class="flex rowHead">
+              <h3>Processor charges</h3>
+              <button class="link right" type="button" id="fill">Fill example</button>
+            </div>
+            <div id="charges"></div>
+            <button class="link" id="addCharge" type="button">
+              <span data-icon="plus"></span>Add charge
+            </button>
+            <h3 class="rowHead">Sales records</h3>
+            <div id="documents"></div>
+            <button type="button" class="link" id="addDoc">
+              <span data-icon="plus"></span>Add record
+            </button>
+            <p class="muted hint">
+              Enter USD amounts. Use one full charge per order and a shared order ID across sources.
+              Leave an unknown sales order ID blank. Only full payments linked to invoices are supported.
+            </p>
+          </section>
+          <section id="file" hidden>
+            <label class="picker"
+              ><span data-icon="upload"></span><b>Choose a CSV or JSON file</b>
+              <span>One payout per file · 2 MiB maximum</span
+              ><input id="uploadFile" type="file" accept=".csv,.json"
+            /></label>
+            <p>
+              Use the template headers for CSV. Enter decimal dollars in CSV and integer cents in JSON.
+            </p>
+            <a href="/api/template.csv" download
+              ><span data-icon="download"></span>Download sample CSV</a
+            >
+          </section>
+          <section id="sandbox" hidden>
+            <p id="sandboxStatus"></p>
+            <label
+              >QuickBooks sandbox document IDs<textarea
+                id="refs"
+                rows="3"
+                placeholder="SalesReceipt:121&#10;Invoice:65"
+              ></textarea>
+            </label>
+            <p class="muted">
+              Use a paid, automatic USD payout in Stripe test mode. The server reads each charge’s
+              <code>metadata.order_id</code> and the <code>order_id=…</code> marker in each QuickBooks
+              private note. No credentials belong in this form.
+            </p>
+          </section>
+          <p class="error" role="alert" hidden></p>
+        </div>
+        <div class="modalFoot">
+          <button data-close type="button" class="secondary">Cancel</button
+          ><button type="submit" id="saveEntry" class="primary">Analyze &amp; save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="reviewDialog" aria-labelledby="reviewTitle">
+      <div class="modalHead">
+        <h2 id="reviewTitle">Record a review</h2>
+        <button data-close class="exit" aria-label="Close" data-icon="close"></button>
+      </div>
+      <form id="reviewForm">
+        <div class="modalBody">
+          <label
+            >Review status<select id="decision">
+              <option value="follow_up">Needs follow-up</option>
+              <option value="reviewed">Reviewed</option>
+              <option value="open">Reopen</option>
+            </select></label
+          >
+          <label
+            >Review note<textarea
+              id="note"
+              maxlength="1000"
+              required
+              rows="4"
+              placeholder="What did you verify?"
+            ></textarea>
+          </label>
+          <p class="muted">The note is added to this payout’s history. Source records stay unchanged.</p>
+          <p class="error" hidden role="alert"></p>
+        </div>
+        <div class="modalFoot">
+          <button data-close type="button" class="secondary">Cancel</button
+          ><button type="submit" class="primary">Save review</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="storageDialog" aria-labelledby="cloudTitle">
+      <div class="modalHead">
+        <h2 id="cloudTitle">Storage &amp; backup</h2>
+        <button data-close class="exit" aria-label="Close" data-icon="close"></button>
+      </div>
+      <div class="modalBody" id="cloudInfo"></div>
+      <div class="modalFoot">
+        <button class="secondary" data-close>Close</button
+        ><button class="primary" id="syncBtn">Sync now</button>
+      </div>
+    </dialog>
+  </body>
+</html>

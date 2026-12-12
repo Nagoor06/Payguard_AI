@@ -1,0 +1,63 @@
+# PayoutLens | A4A interview walkthrough
+
+## Start with one decision
+
+A studio owner has $28,462.50 in cash and payroll is six days away. They want to keep at least $18,000 in reserve. Can they do that if customers pay a week late? Which invoice explains the gap, and what changes if a customer pays part of an overdue invoice today?
+
+The project began with reports of duplicated income after sales integrations. Those examples are linked in [RESEARCH.md](RESEARCH.md). The broader cash-planning scenario is a design hypothesis. The app is an independent prototype with synthetic examples. Customer discovery and impact measurement are still needed.
+
+## Rehearse a three-minute demo
+
+Use a fresh Northstar Studio demo. **Business settings → Reset demo** replaces the practice ledger and restores dates relative to today. It preserves your separate business data and the payout review queue.
+
+| Time | Action | Explain the result |
+| --- | --- | --- |
+| 0:00 | On Overview, change the range and select a chart point. | Cash on hand is the opening balance plus settled payments. A customer promise appears in receivables. It only increases actual cash on receipt. |
+| 0:20 | Ask “What if customers pay 7 days late?” and open the projection. | The minimum falls from $18,532.50 to $16,082.50, leaving a $1,917.50 shortfall. Switch the delay to zero and back to seven. |
+| 0:50 | Click the orange warning. | A $7,950 payroll bill remains due. The delayed $2,450 from Forma Labs explains the gap between the scenarios. Open the invoice to see the payment history assumption. |
+| 1:15 | Open Invoices → Late payment risk and expand the evaluation. | Compare two inputs derived from prior payments. The model helps prioritize reminders. Open a row to inspect the invoice. The owner decides what to do. |
+| 1:40 | In Cash planner choose Compare early payment options. Try $2,000 on Oakline INV-8280. Inspect the minimum of $1,917.50 and draft a reminder. Only record a receipt if the payment actually arrived. | The remaining balance is $1,850. Cash rises to $30,462.50 and the stressed minimum to $18,082.50. The cushion is only $82.50. No reminder or payment request is sent. |
+| 2:15 | Open Payout review → Both totals agree. | Two $100 charges less $6 in fees match a $194 deposit. Sales also total $200. At order level O-104 appears twice and O-105 is missing. Preview the extra receipt and restore it. |
+| 2:45 | Open API docs, then run the MCP check if asked. | The REST API serves the UI. An MCP client discovers and calls read-only tools. Both call the same calculation code. |
+
+### The arithmetic to remember
+
+The first six days include $580 in advertising, $3,850 for operations and $7,950 in payroll. Subtracting these from $28,462.50 gives $16,082.50. In the base case, $2,450 comes in before payroll, taking the low to $18,532.50. Under stress it arrives later. The $2,000 receipt moves money forward from a later expected payment and reduces that invoice’s future balance by exactly $2,000. The projected 30-day ending cash stays $27,980.50 under the same seven-day delay.
+
+### Optional second demonstration
+
+In **Payout review → Invoice and payment**, select **Review**, set **Reviewed** and add a note. Search for **INV-41**, select **Record receipt**, and choose **po_605**. The API checks the invoice ID, single charge, matching amount, scope, review state and previous use. Open Transactions. The $100 gross inflow and $3 fee yield a single $97 change in cash. The payment linked to the invoice creates no second sale.
+
+## Show how the app handles mistakes
+
+1. Ask “What if I collect 80%?” and inspect the validated percentage. A fresh demo shows $18,042.50. Then ask “What if I pay an extra $500 bill?” The missing day matters, so the assistant asks for it.
+2. Run the example receipt through OCR. Check the detected $42.50 against the image and explain that a person approves each entry. In the demo, mark it paid and open it again to correct a mistaken payment. Show the original and the reason together.
+3. Explain the deployment boundary. Online visitors get separate temporary books. The local owner can create businesses, delegate work and enable private S3 backups. The public version uses local retrieval and a constrained parser. Generative answers and model-proposed tool calls require a configured Ollama server.
+
+## Follow-up questions worth practicing
+
+| Question | A concrete answer |
+| --- | --- |
+| What makes the model explainable? | It is a logistic regression on the past fraction paid more than three days late and the average capped delay. The detail panel shows the observations and model evaluation. Customer names only group history. |
+| How did you prevent time leakage? | For each historical invoice the features only use payments completed before its issue date. For evaluation the training invoices must settle before the cutoff. The later group must be issued at or after it. This avoids training on unresolved outcomes that were unavailable at prediction time. |
+| How good is the model? | In the seeded example, 112 training and 31 later settled invoices produce a Brier score of 0.1116 against a constant baseline of 0.2094. Brier score is mean squared probability error, so lower is better. These synthetic observations share customer patterns. They cannot establish performance on a different business. |
+| How does this connect to explainable ML? | Draw on prior work with data leakage and explanations. Ask what information existed at the decision date and which records a user could inspect to challenge a prediction. Distinguish a predictive association from a cause. |
+| Where does RAG earn its place? | The assistant selects a supported calculation and retrieves related help passages from eleven indexed notes. TF-IDF and sqlite-vec work locally. With Ollama enabled, a model can draft an explanation using those facts and cited passages. Citation and output checks reduce some failure modes. They cannot prove a claim. |
+| What if the model is down? | The exact balances and forecast are Python results. The optional generator can fall back to the computed answer and source notes. The cold-start screen suppresses payment scores when history is sparse. |
+| Why do retries matter? | A payment may commit even if the response is lost. A unique per-book payment key makes an exact replay safe. A transaction checks the balance again under a write lock. Competing overpayments and stale settings changes are rejected. |
+| Why two storage systems? | SQLite supports the local transactions. User payouts enter a retry queue for optional private S3 backups. The separate business snapshot is manual. Failure to upload leaves local data usable. New activity after the last verified snapshot remains at risk. |
+| How would this scale? | For a small book the dashboard reads a consistent snapshot and builds aggregates in memory. For many businesses, move from per-company SQLite files to managed SQL with tenant controls, server pagination, incremental summaries and background fitting. A production accounting system would also need journal entries, refunds, disputes and bank reconciliation controls. |
+| What would you measure in a pilot? | Pick time to explain a mismatch, incorrect duplicate flags, forecast error by horizon, and how often users can correctly identify the cause of a shortfall. Compare with the existing workflow. No customer savings have been measured here. |
+
+## Where to open the code
+
+- Show advisor.py for the validated forecast, early receipt ranking and minimum calculation. At $1,917.49 the sample is still one cent below reserve. See tests/test_v4.py for that boundary, the migration and the isolated guest checks.
+- Open receipts.py and access.py for the evidence review and access rules.
+
+- Show the payment transaction and forecast function in books.py. Walk through one idempotent retry in tests/test_books.py.
+- Compare the issue-time training cutoff in collection_risk.py with the deterministic cash calculation.
+- Show the order map in engine.py. Matching by order takes expected linear time in charges and sales rows. Two equal prices alone supply insufficient evidence.
+- Show guidance.py and mcp_server.py for retrieval, optional generation and seven read-only tools. The default MCP book is fresh practice data. Explicit workspace access reads your business summaries and saved payouts.
+- Show cloud.py and book_backup.py for conditional writes, integrity checks and restore. Infrastructure is provided for AWS. Tests use Moto.
+
+Describe the parts you personally implemented, tested and can defend. Be clear about AI assistance, synthetic examples, simulated provider calls and the scope of validation.

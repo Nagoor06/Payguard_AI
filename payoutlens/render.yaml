@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: payoutlens-demo
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: off
+    envVars:
+      - key: PAYOUT_DEMO_ONLY
+        value: "1"
+      - key: PAYOUT_DB
+        value: /tmp/payoutlens/guest.db

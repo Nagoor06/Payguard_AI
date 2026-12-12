@@ -1,0 +1,194 @@
+[
+  {
+    "id": "double",
+    "name": "One sale, two receipts",
+    "payout_id": "po_601",
+    "currency": "USD",
+    "bank_cents": 9700,
+    "charges": [
+      {
+        "id": "ch_A104",
+        "order": "O-104",
+        "cents": 10000,
+        "fee_cents": 300
+      }
+    ],
+    "documents": [
+      {
+        "id": "SR-81",
+        "order": "O-104",
+        "source": "Point of sale",
+        "cents": 10000,
+        "kind": "Sales receipt"
+      },
+      {
+        "id": "SR-82",
+        "order": "O-104",
+        "source": "Stripe import",
+        "cents": 10000,
+        "kind": "Sales receipt"
+      }
+    ]
+  },
+  {
+    "id": "legit",
+    "name": "Two equal sales",
+    "payout_id": "po_602",
+    "currency": "USD",
+    "bank_cents": 19400,
+    "charges": [
+      {
+        "id": "ch_B104",
+        "order": "O-104",
+        "cents": 10000,
+        "fee_cents": 300
+      },
+      {
+        "id": "ch_B105",
+        "order": "O-105",
+        "cents": 10000,
+        "fee_cents": 300
+      }
+    ],
+    "documents": [
+      {
+        "id": "SR-81",
+        "order": "O-104",
+        "source": "Point of sale",
+        "cents": 10000,
+        "kind": "Sales receipt"
+      },
+      {
+        "id": "SR-82",
+        "order": "O-105",
+        "source": "Stripe import",
+        "cents": 10000,
+        "kind": "Sales receipt"
+      }
+    ]
+  },
+  {
+    "id": "unknown",
+    "name": "Missing order ID",
+    "payout_id": "po_603",
+    "currency": "USD",
+    "bank_cents": 9700,
+    "charges": [
+      {
+        "id": "ch_C104",
+        "order": "O-104",
+        "cents": 10000,
+        "fee_cents": 300
+      }
+    ],
+    "documents": [
+      {
+        "id": "SR-81",
+        "order": "O-104",
+        "source": "Point of sale",
+        "cents": 10000,
+        "kind": "Sales receipt"
+      },
+      {
+        "id": "SR-82",
+        "order": null,
+        "source": "Stripe import",
+        "cents": 10000,
+        "kind": "Sales receipt"
+      }
+    ]
+  },
+  {
+    "id": "offset",
+    "name": "Both totals agree",
+    "payout_id": "po_604",
+    "currency": "USD",
+    "bank_cents": 19400,
+    "charges": [
+      {
+        "id": "ch_D104",
+        "order": "O-104",
+        "cents": 10000,
+        "fee_cents": 300
+      },
+      {
+        "id": "ch_D105",
+        "order": "O-105",
+        "cents": 10000,
+        "fee_cents": 300
+      }
+    ],
+    "documents": [
+      {
+        "id": "SR-81",
+        "order": "O-104",
+        "source": "Point of sale",
+        "cents": 10000,
+        "kind": "Sales receipt"
+      },
+      {
+        "id": "SR-82",
+        "order": "O-104",
+        "source": "Stripe import",
+        "cents": 10000,
+        "kind": "Sales receipt"
+      }
+    ]
+  },
+  {
+    "id": "paid",
+    "name": "Invoice and payment",
+    "payout_id": "po_605",
+    "currency": "USD",
+    "bank_cents": 9700,
+    "charges": [
+      {
+        "id": "ch_E104",
+        "order": "O-104",
+        "cents": 10000,
+        "fee_cents": 300
+      }
+    ],
+    "documents": [
+      {
+        "id": "INV-41",
+        "order": "O-104",
+        "source": "Billing app",
+        "cents": 10000,
+        "kind": "Invoice"
+      },
+      {
+        "id": "PMT-26",
+        "order": "O-104",
+        "source": "Stripe import",
+        "cents": 10000,
+        "kind": "Payment",
+        "invoice": "INV-41"
+      }
+    ]
+  },
+  {
+    "id": "gap",
+    "name": "Deposit shortfall",
+    "payout_id": "po_606",
+    "currency": "USD",
+    "bank_cents": 9600,
+    "charges": [
+      {
+        "id": "ch_F104",
+        "order": "O-104",
+        "cents": 10000,
+        "fee_cents": 300
+      }
+    ],
+    "documents": [
+      {
+        "id": "SR-81",
+        "order": "O-104",
+        "source": "Point of sale",
+        "cents": 10000,
+        "kind": "Sales receipt"
+      }
+    ]
+  }
+]

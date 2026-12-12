@@ -1,0 +1,90 @@
+[
+  {
+    "id": "D1",
+    "source": "QuickBooks",
+    "title": "When income appears twice",
+    "passage": "A single sale may reach the books through several paths. An app and a bank import can overlap, or an invoice and a sales receipt can cover the same purchase.",
+    "terms": "duplicate double twice doubled extra income sale recorded count repeat sales receipt two copies sync app",
+    "url": "https://quickbooks.intuit.com/learn-support/en-us/help-article/duplicate-transactions/fix-duplicate-transactions-quickbooks-online-bank-feeds/L1fjxl88f_US_en_US"
+  },
+  {
+    "id": "D2",
+    "source": "QuickBooks",
+    "title": "Verify a possible duplicate",
+    "passage": "Compare the records with the original statement. Two real charges and two entries for a single charge are different situations.",
+    "terms": "same amount same price similar equal legitimate actually happened verify proof evidence order reference statement",
+    "url": "https://quickbooks.intuit.com/learn-support/en-us/help-article/duplicate-transactions/fix-duplicate-transactions-quickbooks-online-bank-feeds/L1fjxl88f_US_en_US"
+  },
+  {
+    "id": "D3",
+    "source": "QuickBooks",
+    "title": "Review a Stripe import",
+    "passage": "QuickBooks can suggest existing invoices and receipts for an incoming Stripe payment. Review those candidates before adding another record.",
+    "terms": "connector already exists POS Stripe sales receipt sync match before add import",
+    "url": "https://quickbooks.intuit.com/learn-support/en-us/help-article/manage-integrations/connect-manage-stripe-transactions-quickbooks/L10TzOVcN_US_en_US"
+  },
+  {
+    "id": "D4",
+    "source": "QuickBooks",
+    "title": "From a sale to a deposit",
+    "passage": "The amount reaching the bank can reflect processing fees, holds and other adjustments. Compare the payout breakdown with the bank deposit.",
+    "terms": "net less short bank gross minus fee fees payout smaller difference processing adjustment deposit",
+    "url": "https://quickbooks.intuit.com/learn-support/en-us/help-article/manage-integrations/connect-manage-stripe-transactions-quickbooks/L10TzOVcN_US_en_US"
+  },
+  {
+    "id": "D5",
+    "source": "Stripe",
+    "title": "Trace an automatic payout",
+    "passage": "An itemized payout report can tie a batch to its balance transactions. The payout identifier is a better link than an arrival date, which may shift.",
+    "terms": "late weekend bank day date delayed automatic payout id batch timing reconciliation report identifier",
+    "url": "https://docs.stripe.com/reports/payout-reconciliation"
+  },
+  {
+    "id": "D6",
+    "source": "Intuit Developer",
+    "title": "Follow an invoice payment",
+    "passage": "QuickBooks can link a payment to an invoice using LinkedTxn. Following that link shows which bill the payment settled.",
+    "terms": "invoice linked payment settles applied paid relationship accounts receivable LinkedTxn",
+    "url": "https://static.developer.intuit.com/output_html/qbo/docs/workflows/manage-linked-transactions.html"
+  },
+  {
+    "id": "D7",
+    "source": "Stripe",
+    "title": "Limits of manual payouts",
+    "passage": "For a manual payout, Stripe cannot supply a definitive list of included transactions. The merchant needs a separate reconciliation trail.",
+    "terms": "manual payouts transaction list included history unsupported missing membership",
+    "url": "https://docs.stripe.com/payouts/reconciliation"
+  },
+  {
+    "id": "D8",
+    "source": "QuickBooks",
+    "title": "Review AI suggestions",
+    "passage": "QuickBooks can use past activity and bank details to suggest matches. The review indicators explain how much information supports a suggestion.",
+    "terms": "confidence badge review signal AI recommendation history suggested category",
+    "url": "https://quickbooks.intuit.com/learn-support/en-us/help-article/bank-transactions/ai-suggestions-help-match-categorize-bank/L8FHOh4AD_US_en_US"
+  },
+  {
+    "id": "D9",
+    "title": "Project future cash",
+    "source": "QuickBooks",
+    "passage": "Planned cash movements can model future receipts or bills separately from posted activity.",
+    "terms": "cash flow projections planning forecast simulation timing reserve delay",
+    "url": "https://quickbooks.intuit.com/learn-support/en-us/help-article/budget-and-planning/create-manage-cash-flow-projections-quickbooks-online/L5H72vJ7D_US_en_US"
+  },
+  {
+    "id": "D10",
+    "title": "Follow up on an invoice",
+    "source": "QuickBooks",
+    "passage": "QuickBooks supports payment reminders before and after a due date. Verify the remaining balance before contacting the customer.",
+    "terms": "invoice reminders overdue outstanding unpaid collections late",
+    "url": "https://quickbooks.intuit.com/learn-support/en-us/help-article/invoicing/send-invoice-reminders-automatically-manually/L84cQjpxo_US_en_US"
+  },
+  {
+    "id": "D11",
+    "title": "Track upcoming bills",
+    "source": "QuickBooks",
+    "passage": "A bill is an obligation to a supplier. Review due dates and payment status to separate upcoming costs from paid expenses.",
+    "terms": "bills expense costs paid vendor due spending",
+    "url": "https://quickbooks.intuit.com/learn-support/en-us/help-article/pay-bills/review-manage-bills-quickbooks-online/L8VbbnAd2_US_en_US"
+  }
+]

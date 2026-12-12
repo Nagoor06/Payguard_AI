@@ -1,0 +1,17 @@
+## Discovery and evidence
+
+These are reports of user workflows. They do not establish a defect in Intuit software, frequency across customers or market size.
+
+| When | What prompted the design |
+| --- | --- |
+| 2022 | A [QuickBooks Community user](https://quickbooks.intuit.com/community/reports-and-accounting-5/double-sales-in-qbo-44864) saw an invoice and receipt for the same service after combining integrations. |
+| 2023 | A [small business owner on Reddit](https://www.reddit.com/r/QuickBooks/comments/12oapr0/) suspected doubled sales after adding a third-party Stripe sync. |
+| 2024 | A [QuickBooks Community report](https://quickbooks.intuit.com/community/reports-and-accounting-5/my-integration-with-stripe-broke-and-added-99-duplicate-invoices-and-marked-them-as-paid-how-can-i-bulk-delete-the-99-payments-so-i-can-delete-the-invoices-53987) describes bulk duplication after an integration problem. A [separate Reddit discussion](https://www.reddit.com/r/QuickBooks/comments/1gx0ng0/) describes confusing payment and deposit records during cleanup. |
+| 2026 | A [POS developer on Reddit](https://www.reddit.com/r/QuickBooks/comments/1wjbvwd/best_qbo_workflow_when_pos_creates_sales_receipts/) described an apparent second receipt at review time. The author later reported a working POS change. The demo simulates the risk if both records were posted. |
+
+QuickBooks already offers [Stripe transaction matching](https://quickbooks.intuit.com/learn-support/en-us/help-article/manage-integrations/connect-manage-stripe-transactions-quickbooks/L10TzOVcN_US_en_US) and [AI suggestions with confidence indicators](https://quickbooks.intuit.com/learn-support/en-us/help-article/bank-transactions/ai-suggestions-help-match-categorize-bank/L8FHOh4AD_US_en_US). Intuit also [documents duplicate scenarios](https://quickbooks.intuit.com/learn-support/en-us/help-article/duplicate-transactions/fix-duplicate-transactions-quickbooks-online-bank-feeds/L1fjxl88f_US_en_US). The prototype explores a narrow independent cross-check. It makes no claim that QuickBooks lacks a comparable capability. See the [payout report](https://docs.stripe.com/reports/payout-reconciliation), [manual payout limitations](https://docs.stripe.com/payouts/reconciliation) and [QuickBooks linked transaction guide](https://static.developer.intuit.com/output_html/qbo/docs/workflows/manage-linked-transactions.html) for the data design.
+
+For interview practice, use [Intuit's hiring overview](https://www.intuit.com/careers/hiring-process/) as context. Follow any specific task or constraints from your interviewer. Identify your own contributions and any AI assistance honestly.
+## From matching payouts to planning cash
+
+QuickBooks documentation covers [cash projections](https://quickbooks.intuit.com/learn-support/en-us/help-article/budget-and-planning/create-manage-cash-flow-projections-quickbooks-online/L5H72vJ7D_US_en_US), [invoice reminders](https://quickbooks.intuit.com/learn-support/en-us/help-article/invoicing/send-invoice-reminders-automatically-manually/L84cQjpxo_US_en_US) and [bill management](https://quickbooks.intuit.com/learn-support/en-us/help-article/pay-bills/review-manage-bills-quickbooks-online/L8VbbnAd2_US_en_US). These existing workflows inform the demo. PayoutLens uses its own synthetic records, timing assumptions and experimental model. A useful question for a future pilot is whether showing the specific delayed receipt alongside the bill that triggers a reserve breach helps the owner decide who to contact first.

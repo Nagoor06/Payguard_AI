@@ -1,0 +1,6 @@
+type,id,order_id,amount_usd,fee_usd,source,invoice_id,name
+bank,po_studio_1,,242.50,,,,Studio bookings
+charge,ch_451,ORD-451,125.00,3.75,,,
+charge,ch_452,ORD-452,125.00,3.75,,,
+receipt,SR-470,ORD-451,125.00,,Checkout,,
+receipt,SR-471,ORD-451,125.00,,Stripe import,,

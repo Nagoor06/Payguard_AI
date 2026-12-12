@@ -1,0 +1,30 @@
+{
+  "name": "Cafe counter sales",
+  "payout_id": "po_cafe_1",
+  "currency": "USD",
+  "bank_cents": 9700,
+  "charges": [
+    {
+      "id": "ch_711",
+      "order": "ORD-711",
+      "cents": 10000,
+      "fee_cents": 300
+    }
+  ],
+  "documents": [
+    {
+      "id": "SR-221",
+      "order": "ORD-711",
+      "source": "Checkout",
+      "cents": 10000,
+      "kind": "Sales receipt"
+    },
+    {
+      "id": "SR-222",
+      "order": "ORD-711",
+      "source": "Stripe import",
+      "cents": 10000,
+      "kind": "Sales receipt"
+    }
+  ]
+}

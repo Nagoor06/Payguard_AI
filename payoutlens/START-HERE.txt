@@ -1,0 +1,33 @@
+PAYOUTLENS 4.0  |  Small-business cash planning and payout review
+
+Start the application
+
+1. Extract the entire ZIP into a writable folder. Keep the folders together.
+2. On Windows, install 64-bit Python 3.12 and double-click Start-Windows.bat.
+   On macOS or Linux, run python3 run.py in this folder.
+3. Allow the first run to download its Python dependencies. Keep the terminal
+   open. Use the local address printed there if the browser does not open.
+4. Create a local owner (username and password of 12+ characters).
+   Begin with Northstar Studio. Click the business name to switch to your own
+   workspace. Use Business settings to set opening cash and a reserve.
+5. Optional receipt OCR needs Tesseract with English data. See README.md.
+6. Stop with Ctrl+C. Your data persists in ~/.payoutlens/workspace.db.
+
+Try the interview demo
+
+- In Ask PayoutLens choose the seven-day delay question. Open Cash planner.
+- Click the orange shortfall. Inspect Forma Labs and the payroll entry.
+- Open Invoices and select Late payment risk. Expand the model evaluation.
+- Compare early payment options. Try a $2,000 receipt on INV-8280.
+  The minimum needed is $1,917.50. Only record an actual payment.
+- Return to Cash planner. The projected minimum is now $82.50 above reserve.
+- In Payout review choose Both totals agree and inspect the order IDs.
+- Rehearse again with Business settings > Reset demo. This replaces the
+  demo ledger only. Existing payout reviews and My workspace stay intact.
+
+See INTERVIEW.md for the story and follow-up questions, README.md for REST,
+MCP, model setup and tests, and infra/README.md for optional Amazon S3 backup.
+API docs is in the navigation menu. No cloud account is needed to run locally.
+
+USD prototype with company-specific staff roles. Use synthetic or anonymized records.
+No bank transfer, external bookkeeping update or email is sent by the app.

@@ -1,0 +1,14 @@
+*
+!*.py
+!requirements.txt
+!data/
+!data/**
+!examples/
+!examples/**
+!vendor/
+!vendor/**
+!web/
+!web/**
+**/*.db*
+**/*secret*
+**/.env*

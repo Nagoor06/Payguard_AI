@@ -1,0 +1,322 @@
+body.locked > #rail,
+body.locked > .area,
+body.locked > #mobileCover {
+  display: none;
+}
+#gate {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at top left, #e4efff, transparent 70%), #f5f8fd;
+}
+.gateFrame {
+  width: min(940px, 100%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: white;
+  border-radius: 23px;
+  overflow: hidden;
+  border: 1px solid #d9e3f0;
+  box-shadow: 0 25px 72px #0c2d5414;
+}
+.gateLeft {
+  padding: 40px 44px 44px;
+  background: linear-gradient(163deg, #113567, #0a2142 82%);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 42px;
+}
+.gateLeft .wordmark {
+  padding: 0;
+}
+.gateLeft .eyebrow {
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  color: #80e2c9;
+}
+.intro h1 {
+  font-size: 34px;
+  line-height: 1.13;
+  margin: 13px 0;
+}
+.intro p {
+  line-height: 1.65;
+  font-size: 14px;
+  color: #c6d6ed;
+}
+.gatePlot {
+  margin-top: auto;
+  padding: 21px 24px;
+  border-radius: 14px;
+  background: #ffffff0b;
+  border: 1px solid #ffffff2c;
+}
+.gatePlot strong {
+  font-size: 25px;
+  font-weight: 650;
+  display: block;
+  margin-top: 4px;
+}
+.gatePlot small {
+  color: #c7d8f3;
+}
+.gatePlot svg {
+  height: 98px;
+  width: 100%;
+  margin-block: 7px;
+}
+.gateForm {
+  padding: 43px 45px;
+  align-self: center;
+}
+.gateForm .disc {
+  width: 43px;
+  height: 43px;
+  margin-bottom: 20px;
+}
+.gateForm > p,
+.gateForm > small {
+  color: var(--dim);
+  display: block;
+  line-height: 1.65;
+  margin: 10px 0 24px;
+}
+.gateForm label {
+  margin-top: 16px;
+}
+.gateForm input {
+  padding: 12px;
+}
+.gateForm .primary {
+  width: 100%;
+  margin-top: 22px;
+  min-height: 45px;
+}
+.gateForm > small {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 11.4px;
+}
+.gateForm .error {
+  margin: 10px 0;
+  font-size: 13px;
+}
+.railBottom .roleBadge {
+  min-width: 0;
+  line-height: 1.4;
+}
+.roleBadge b,
+.roleBadge small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roleBadge small {
+  font-size: 10.9px;
+  color: #b0c7e4;
+  font-weight: 440;
+  margin-top: 3px;
+}
+#profileButton {
+  color: #fff;
+  padding-block: 9px;
+}
+body[data-role="demo"] :is(#create, #cloudButton, [data-cmd="payout"], .tips),
+body[data-role="viewer"]
+  :is(
+    [data-cmd="scan"],
+    [data-cmd="settle"],
+    [data-cmd="applyReceipt"],
+    [data-cmd="invoice"],
+    [data-cmd="expense"],
+    [data-cmd="create"],
+    [data-cmd="savePlan"],
+    #review,
+    #create,
+    #syncBtn,
+    .tips
+  ),
+body:is([data-role="viewer"], [data-role="bookkeeper"])
+  :is([data-cmd="settings"], #syncBtn, [data-mode="sandbox"]) {
+  display: none !important;
+}
+#sheet.wideSheet {
+  width: min(845px, 94vw);
+}
+.receiptGrid {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  gap: 24px;
+}
+.imageReview img {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  margin-top: 12px;
+}
+.receiptGrid pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  max-height: 180px;
+  overflow: auto;
+}
+#scanForm label.checkline {
+  font-weight: 490;
+}
+#scanForm .formGrid {
+  gap: 8px;
+}
+#scanForm .formGrid input {
+  padding: 9px 8px;
+}
+#sheet.recoverySheet {
+  width: min(605px, 94vw);
+}
+.recoveryBtn {
+  width: 100%;
+  background: #eaf2ff;
+  justify-content: flex-start;
+  color: #1456bd;
+  font-size: 13px;
+  border-radius: 10px;
+  gap: 12px;
+  padding: 15px 16px;
+  margin-top: 9px;
+}
+.recoveryBtn svg:last-child {
+  margin-left: auto;
+}
+.recoveryBtn:hover {
+  background: #dbeaff;
+}
+.compareCash {
+  margin-block: 16px;
+}
+.compareCash > div {
+  display: grid;
+  gap: 3px;
+  padding: 15px;
+  background: #f2f5fa;
+  border-radius: 12px;
+}
+.compareCash > div.short {
+  background: #fff1ee;
+}
+.compareCash > div.sufficient {
+  background: #e2f8ef;
+}
+.compareCash strong {
+  font-size: 23px;
+  letter-spacing: -0.8px;
+}
+.compareCash .sufficient strong {
+  color: #006e4d;
+}
+.compareCash .short strong {
+  color: #b03240;
+}
+.tryAmount {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+#sheet .tryAmount label {
+  flex: 1;
+  margin: 0;
+}
+#tryForm .chips button {
+  border-radius: 24px;
+  background: #f2f6fd;
+  padding: 7px 11px;
+  color: #315483;
+  font-size: 12px;
+}
+#tryForm .chips button.on,
+#tryForm .chips button:hover {
+  background: #e4efff;
+  color: #174baa;
+  border-color: #a2c3f7;
+}
+#tryForm select {
+  max-width: 100%;
+  width: 100%;
+}
+#sheet #recoveryActions {
+  gap: 7px;
+}
+#recoveryActions button {
+  font-size: 12.3px;
+  padding-inline: 12px;
+}
+#cashChoices p.muted {
+  margin-top: 0;
+}
+#cashChoices details {
+  margin-top: 8px;
+}
+#sheet .traceDetails {
+  background: #f6f9fd;
+  padding: 12px 14px;
+  border-radius: 10px;
+}
+#sheet .traceDetails summary {
+  margin: 0;
+}
+@media (max-width: 750px) {
+  .gateFrame,
+  .receiptGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gateLeft {
+    padding: 23px 26px;
+  }
+  .gatePlot,
+  .intro,
+  .gateForm .disc {
+    display: none;
+  }
+  .gateForm {
+    padding: 27px;
+  }
+  #gate {
+    padding: 15px;
+  }
+  .gateFrame {
+    max-width: 455px;
+  }
+  .imageReview img {
+    max-height: 235px;
+    object-fit: contain;
+  }
+  .receiptGrid {
+    gap: 5px;
+  }
+}
+@media (max-width: 460px) {
+  .compareCash strong {
+    font-size: 19px;
+  }
+  .compareCash > div {
+    padding: 11px;
+  }
+  .compareCash small {
+    font-size: 11px;
+  }
+  .tryAmount {
+    flex-wrap: wrap;
+  }
+  .tryAmount label {
+    min-width: 158px;
+  }
+  .gateForm {
+    padding: 23px;
+  }
+  #recoveryActions {
+    justify-content: flex-start;
+  }
+}
