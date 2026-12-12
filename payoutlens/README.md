@@ -2,13 +2,15 @@
 
 PayoutLens helps a small business understand upcoming cash shortages, collect invoices, review spending and investigate duplicate sales across a processor payout, bank deposit and sales records. It includes a FastAPI backend, local SQLite database, browser UI, read-only MCP server, source retrieval, optional Ollama generation and private Amazon S3 backups. It is independent of Intuit and Stripe.
 
-**Start with the customer problem** · [Interview demo](INTERVIEW.md) · [Customer reports and research limits](RESEARCH.md) · [S3 recovery](infra/README.md)
+**[Open the live demo](https://payoutlens-nagoor.onrender.com/)** · [API docs](https://payoutlens-nagoor.onrender.com/docs) · [Three-minute walkthrough](INTERVIEW.md) · [Research](RESEARCH.md) · [S3 recovery](infra/README.md)
+
+The temporary demo opens without a login. Each visitor gets a separate sample book. Use fictional data only. For the fastest walkthrough, [open the seven-day delay](https://payoutlens-nagoor.onrender.com/#planner?days=30&delay=7&collection=100&extra=0&extra_day=7) and choose **Compare early payment options**.
 
 A studio has $28,462.50 in the bank. Payroll is six days away. A one-week delay in collections would take cash $1,917.50 below its reserve. Which customer could help close the gap, and how much would have to arrive today?
 
 ## Start on Windows
 
-1. Extract the whole ZIP into a writable folder, for example C:\projects\PayoutLens.
+1. Open the payoutlens folder on branch payoutlens-v4 or extract the standalone ZIP into a writable folder such as C:\projects\PayoutLens.
 2. Use 64-bit Python 3.12. If needed, install it from [python.org](https://www.python.org/downloads/windows/).
 3. Double-click **Start-Windows.bat**. The first launch creates a virtual environment, installs dependencies from Python's package index and opens your browser. Keep the terminal open. Press Ctrl+C to stop.
 
