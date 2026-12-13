@@ -25,6 +25,7 @@
     invoices: ["receipt-text", "Invoices"],
     expenses: ["wallet", "Expenses & bills"],
     planner: ["chart-no-axes-combined", "Cash planner"],
+    bank: ["landmark", "Bank matching"],
     payouts: ["scan-search", "Payout review"],
   };
   const colors = [
@@ -124,7 +125,7 @@
       `<span class="monogram">${e(initials(data.profile.name))}</span><span><strong>${e(data.profile.name)}</strong><small>${book === "demo" ? "Demo business" : "My workspace"}</small></span>${I("chevron-down")}`;
     $("#destinations").innerHTML = Object.entries(views)
       .map(([k, [symbol, label]]) => {
-        const amount = k === "invoices" ? n : k === "payouts" ? q : 0;
+        const amount = k === "invoices" ? n : k === "payouts" ? q : k === "bank" ? data.bank_open : 0;
         return (
           (k === "overview"
             ? '<div class="railLabel">Workspace</div>'
@@ -144,6 +145,7 @@
     if (token !== request) return false;
     data = d;
     side();
+    flows.reminders().catch(() => {});
     return true;
   }
   function clearGraphs() {
@@ -175,6 +177,7 @@
     if (route === "overview") overview();
     else if (route === "invoices" || route === "expenses") documentsPage();
     else if (route === "transactions") transactions();
+    else if (route === "bank") flows.bankPage().catch(fail);
     else if (route === "planner") planner();
   }
   async function changed(message) {
@@ -190,6 +193,14 @@
       soon = billIssues(),
       odd = anomalies(),
       q = pending();
+    if (data.bank_open)
+      result.push([
+        "landmark",
+        "sky",
+        data.bank_open + " bank " + (data.bank_open === 1 ? "line" : "lines") + " to review",
+        "Compare with recorded payments",
+        "bank",
+      ]);
     if (s.over_count)
       result.push([
         "calendar-clock",
@@ -553,7 +564,9 @@
       title(
         "Transactions",
         "Cash received and spent, including linked processing fees.",
-        range() + exportBtn("transactions"),
+        anchor("bank", I("landmark") + "Bank matching", "secondary") +
+          range() +
+          exportBtn("transactions"),
       ) +
       `<section class="box"><div class="rowBetween wrap">${bar({ all: "All", in: "Money in", out: "Money out" }, state.get("filter") || "all")}${listSearch()}</div>
  <div id="categoryBar"></div><div id="listRows"></div></section>`;
@@ -589,7 +602,8 @@
           : "Monitor bills, vendor payments and unusual spending.",
         (inv
           ? action("risk", I("chart-no-axes-combined") + "Late payment risk", "secondary")
-          : action("scan", I("scan-line") + "Scan receipt", "secondary")) +
+          : action("rules", I("calendar-clock") + "Recurring bills", "secondary") +
+            action("scan", I("scan-line") + "Scan receipt", "secondary")) +
           exportBtn(inv ? "invoice" : "expense") +
           action(
             inv ? "invoice" : "expense",
@@ -704,7 +718,7 @@
     stage.innerHTML =
       title(
         "Cash planner",
-        "Compare daily closing cash against your reserve. Only open items affect the projection.",
+        "Compare your reserve with projected cash after invoices, bills and recurring commitments.",
         `<select id="period" aria-label="Projection period">${[14, 30, 60, 90].map((n) => option(n, "Next " + n + " days", plan.days)).join("")}</select>` +
           action("savePlan", I("plus") + "Save scenario", "primary"),
       ) +
@@ -881,7 +895,8 @@
         `<h3>${label}</h3><div class="linePair">Starting cash <b>${money(i ? p.series[i - 1].cash : row.cash)}</b></div>` +
         row.events
           .map((a) => {
-            const text = `<span>${e(a.party)} <small>${e(a.id || "Scenario only")}</small></span><b>${nameCash(a.amount)}</b>`;
+            const text = `<span>${e(a.party)} <small>${e(a.id || (a.rule ? "Recurring · awaiting review" : "Scenario only"))}</small></span><b>${nameCash(a.amount)}</b>`;
+            if (a.rule) return action("rules", text + I("chevron-right"), "rowHit linePair");
             return a.id
               ? action("detail", text + I("chevron-right"), "rowHit linePair", a.id)
               : `<div class="linePair">${text}</div>`;
@@ -903,7 +918,7 @@
     showPanel(
       "How the forecast works",
       `<p>Start with ${money(data.cash)} on hand. Add unpaid invoice balances and subtract open bills on their expected payment days. Each point is the closing balance for one day.</p>
- <h3>When is an invoice likely to arrive?</h3><p>For customers with at least three settled invoices, we add their median delay from up to 12 recent payments. Otherwise we use the due date. Overdue invoices start seven days from today. Bills use their due date. The earliest movement is tomorrow.</p>
+ <h3>When is an invoice likely to arrive?</h3><p>For customers with at least three settled invoices, we add their median delay from up to 12 recent payments. Otherwise we use the due date. Overdue invoices start seven days from today. Bills use their due date. Active recurring commitments appear until skipped or replaced by an approved bill. The earliest movement is tomorrow.</p>
  <h3>What changes in a scenario?</h3><p>Apply the extra delay and percentage collected to each invoice. Deduct the one-time cost on the selected day. Any payment beyond the horizon drops out of this view.</p><p class="notice">This estimate excludes future sales and bills you haven’t entered. Saving a scenario stores assumptions only.</p>`,
     );
   }
@@ -954,9 +969,16 @@
  <form id="settleForm" data-key="${crypto.randomUUID()}" data-id="${e(id)}">
  ${r.links?.length ? `<label>Payment source<select name="payout"><option value="">Manual</option>${r.links.map((l) => option(l.id, `${l.id} · fee ${money(l.fee)} · net ${money(r.balance - l.fee)}`, "")).join("")}</select></label><p class="muted">Link a reviewed payout to book its full receipt and fee once.</p>` : ""}
  <div class="formGrid">${field("Amount ($)", "amount", fixed(r.balance), `inputmode="decimal" required`)}${field("Payment date", "paid_on", data.today, `min="${r.issued}" max="${data.today}" required`, "date")}</div>
+ <label id="samePayment" class="checkline danger" hidden><input type="checkbox" name="verified">I checked the existing entry. This is a separate payment.</label>
  ${formBottom("Record payment")}</form>`,
     );
     const f = $("#settleForm");
+    f.addEventListener("input", (ev) => {
+      if (ev.target.name !== "verified") {
+        f.elements.verified.checked = false;
+        $("#samePayment").hidden = true;
+      }
+    });
     if (f.elements.payout)
       f.elements.payout.onchange = (ev) => {
         f.elements.amount.readOnly = !!ev.target.value;
@@ -1012,6 +1034,10 @@
       const pages = Object.entries(views)
         .filter(([k, [ic, t]]) => `${k} ${t}`.toLowerCase().includes(term))
         .map(([k, [ic, t]]) => choice("go", ic, t, "Page", k));
+      if (term && "recurring bills schedule repeating expenses".includes(term))
+        pages.push(choice("rules", "calendar-clock", "Recurring bills", "Manage schedules"));
+      if (term && "assistant answer quality feedback evaluation".includes(term))
+        pages.push(choice("quality", "list-checks", "Answer quality", "Ratings and regression checks"));
       const matches = term
         ? data.records
             .filter((r) =>
@@ -1049,18 +1075,21 @@
     showPanel(
       "Ask PayoutLens",
       `<div class="notice"><b>${I("sparkles")} ${e(data.profile.name)}</b><p>Ask about cash, collections or spending. I’ll use your records and show the sources. Last ${days} days for cash activity.</p></div>
- <form id="assistantForm" class="inlineAsk"><input name="question" aria-label="Your question" placeholder="What would you like to check?" minlength="2" maxlength="320" required autofocus><button class="primary" aria-label="Ask">${I("arrow-right")}</button></form>
- <div id="questions">${["Who owes me money?", "What if customers pay 7 days late?", "Any unusual spending?", "What is my cash balance?", "What if we collect 80% of invoices?", "What if customers pay 7 days late and we pay a $500 bill on day 4?"].map((q) => action("query", q, "suggest", q)).join("")}</div><div id="reply" aria-live="polite"></div>`,
+ <div class="qualityLink">${action("quality", I("list-checks") + "Answer quality")}</div><form id="assistantForm" class="inlineAsk"><input name="question" aria-label="Your question" placeholder="What would you like to check?" minlength="2" maxlength="320" required autofocus><button class="primary" aria-label="Ask">${I("arrow-right")}</button></form>
+ <div id="questions">${["Who owes me money?", "What if customers pay 7 days late?", "Any unusual spending?", "What is my cash balance?", "What if we collect 80% of invoices?", "What if customers pay 7 days late and we pay a $500 bill on day 4?", "Which bank lines are unmatched?"].map((q) => action("query", q, "suggest", q)).join("")}</div><div id="reply" aria-live="polite"></div>`,
     );
   }
   async function answer(text) {
     const container = $("#reply");
     container.innerHTML = `<p class="muted">Checking records…</p>`;
+    const ticket = crypto.randomUUID();
+    container.dataset.ticket = ticket;
     const result = await api(root() + "/ask", "POST", { question: text, days });
-    if (!container.isConnected) return;
+    if (!container.isConnected || ticket !== container.dataset.ticket) return;
     container.innerHTML = `<div class="answerBlock"><b>${result.clarification ? "Check the assumptions" : "From your records"}</b><p>${e(result.text)}</p>
  ${result.route ? anchor(result.route, "View " + views[result.route.split("?")[0]][1] + I("arrow-right")) : ""}</div>
  ${toolTrace(result)}
+ ${flows.rating(result.ticket)}
  ${result.ids
    .map((id) => {
      const r = record(id);
@@ -1095,7 +1124,7 @@
         navigate(id);
         break;
       default:
-        return extraCommand(cmd, id);
+        return extraCommand(cmd, id, btn);
       case "switch":
         if (account.temporary) return accountPanel();
         showPanel(
@@ -1131,7 +1160,7 @@
       case "restoreDemo":
         showPanel(
           "Reset demo data?",
-          `<p>This replaces all practice invoices, expenses, payments, settings and scenarios with a fresh sample dated today. Payout reviews and My workspace stay unchanged.</p><form id="resetForm">${formBottom("Reset demo")}</form>`,
+          `<p>This resets practice entries, bank matches, schedules, ratings and plans to a fresh demo dated today. Payout reviews and My workspace stay unchanged.</p><form id="resetForm">${formBottom("Reset demo")}</form>`,
         );
         break;
       case "activity":
@@ -1152,8 +1181,7 @@
         );
         break;
       case "alerts":
-        showPanel("Needs attention", todo());
-        break;
+        return flows.openBell(todo);
       case "search":
         search();
         break;
@@ -1331,6 +1359,7 @@
             amount: cents(fields.amount),
             paid_on: fields.paid_on,
             payout: fields.payout || null,
+            confirm_revision: fields.verified ? data.profile.revision : null,
           });
           await changed("Payment recorded. Cash and open balances updated.");
           break;
@@ -1378,6 +1407,8 @@
         err.message.includes("Possible duplicate")
       )
         $("#similar").hidden = false;
+      if (form.id === "settleForm" && err.message.includes("Possible duplicate payment"))
+        $("#samePayment").hidden = false;
       if (form.getAttribute("id") === "assistantForm" && $("#reply")) $("#reply").textContent = "";
       fail(err);
     } finally {
@@ -1395,6 +1426,32 @@
         })
         .catch(fail);
   });
+  const flows = window.buildWorkflows({
+    root,
+    getData: () => data,
+    stage,
+    sheet,
+    action,
+    choice,
+    title,
+    showPanel,
+    formBottom,
+    field,
+    option,
+    empty,
+    date,
+    offset,
+    fixed,
+    changed,
+    fail,
+    detail,
+    navigate,
+  });
+  const updateReminders = () => {
+    if (data && !document.hidden && !account.temporary) flows.reminders().catch(() => {});
+  };
+  setInterval(updateReminders, 60000);
+  document.addEventListener("visibilitychange", updateReminders);
   start().catch((err) => {
     stage.textContent = "Unable to load the workspace. " + err.message;
   });
@@ -1582,13 +1639,16 @@
       );
     const target = $("#cashChoices");
     if (!target) return;
+    const ticket = crypto.randomUUID();
+    target.dataset.ticket = ticket;
+    if ($("#recoveryActions")) $("#recoveryActions").hidden = true;
     const result = await api(root() + "/recovery", "POST", {
       scenario: plan,
       revision: data.profile.revision,
       ...(id ? { invoice: id } : {}),
       ...(amount ? { amount } : {}),
     });
-    if (!target.isConnected || !sheet.open) return;
+    if (!target.isConnected || !sheet.open || target.dataset.ticket !== ticket) return;
     recoveryState = result;
     const r = record(result.selected);
     if (!result.simulation || !r) {
@@ -1604,7 +1664,7 @@
     const scenarios = [0, 100000, 200000, 300000].filter((v) => v <= r.balance);
     const rows = result.options;
     target.innerHTML = `<p class="muted">Preview only · ${plan.days} days · ${plan.collection}% collected · ${plan.delay} extra days${plan.extra ? " · " + money(plan.extra) + " on day " + plan.extra_day : ""}</p>
-    <div class="formGrid compareCash"><div><small>Current low</small><strong>${money(before.lowest.cash)}</strong><small>${date(before.lowest.date, true)}</small></div><div class="${margin < 0 ? "short" : "sufficient"}"><small>With early receipt</small><strong>${money(after.lowest.cash)}</strong><small>${money(Math.abs(margin))} ${margin < 0 ? "below" : "above"} reserve</small></div></div>
+    <div class="formGrid compareCash"><div><small>Current low</small><strong>${money(before.lowest.cash)}</strong><small>${date(before.lowest.date, true)}</small></div><div class="${margin < 0 ? "short" : "sufficient"}"><small>With early receipt</small><strong>${money(after.lowest.cash)}</strong><small>${margin === 0 ? "Exactly at reserve" : money(Math.abs(margin)) + (margin < 0 ? " below reserve" : " above reserve")}</small></div></div>
     <form id="tryForm"><label>Invoice to follow up<select id="pickInvoice" name="invoice">${rows.map((x) => option(x.id, x.party + " · " + money(x.balance) + " · " + x.id, r.id)).join("")}</select></label>
     <div class="tryAmount">${field("What if they pay this much today?", "amount", fixed(result.amount), "required inputmode='decimal'")}<button type="submit" class="primary">Simulate</button></div>
     <div class="chips">${scenarios
@@ -1615,11 +1675,11 @@
       )}${result.minimum ? action("amountTry", "Minimum " + money(result.minimum), "", result.minimum) : ""}</div></form>
     <div class="notice ${margin < 0 ? "caution" : ""}"><b>${result.minimum ? "At least " + money(result.minimum) + " today covers the shortfall." : result.gap ? "This invoice alone cannot close the gap." : "The current projection already covers the reserve."}</b>
     <p>${e(r.party)} ${r.late ? "is " + r.late + " days overdue." : "has an invoice due " + date(r.due) + "."} The remaining ${money(result.remaining)} stays on the invoice. Only that balance enters the later projection.</p></div>
-    <details><summary>How were the invoices ranked?</summary><p class="muted">Compare the remaining shortfall if each invoice is paid in full today. Ties favor the most overdue. Considered ${result.considered} of ${result.total} open invoices. Payments are hypothetical.</p>${rows
+    <details><summary>How were the invoices ranked?</summary><p class="muted">Compare the remaining shortfall if each invoice is paid in full today. Ties favor longer overdue balances, shorter historical delays and earlier expected settlement dates. Considered ${result.considered} of ${result.total} open invoices. Payments are hypothetical.</p>${rows
       .slice(0, 5)
       .map(
         (x) =>
-          `<div class="linePair"><span>${e(x.party)}<small>${e(x.id)} · expected ${date(x.expected)}</small></span><b>${x.remaining_gap ? money(x.remaining_gap) + " short" : "Covered"}</b></div>`,
+          `<div class="linePair"><span>${e(x.party)}<small>${e(x.id)} · expected ${date(x.expected)} · ${x.lag_days === null ? "Limited history" : x.lag_days + "d median delay over " + x.history_count + " invoices"}</small></span><b>${x.remaining_gap ? money(x.remaining_gap) + " short" : "Covered"}</b></div>`,
       )
       .join("")}</details>
     <div id="recoveryActions" class="formButtons">${action("detail", "Open invoice", "secondary", r.id)}${action("reminder", "Draft reminder", "secondary", r.id)}${action("applyReceipt", "Record actual receipt", "primary", r.id)}</div>`;
@@ -1628,8 +1688,10 @@
       $("#recoveryActions").hidden = true;
     };
   }
-  async function extraCommand(cmd, id) {
+  async function extraCommand(cmd, id, btn) {
     switch (cmd) {
+      default:
+        return flows.command(cmd, id, btn);
       case "account":
         return accountPanel();
       case "logout":
@@ -1689,6 +1751,8 @@
   async function extraSubmit(form, fields) {
     const id = form.dataset.id;
     switch (form.getAttribute("id")) {
+      default:
+        return flows.submit(form, fields);
       case "memberForm":
         await api("/api/access/team", "POST", fields);
         return accountPanel();

@@ -20,9 +20,12 @@ from pydantic import Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 import access
+import bank
 import book_api
 import cloud
+import quality
 import receipts
+import recurring
 import sandbox
 import transfers
 from database import Conflict, Missing, Store
@@ -49,17 +52,38 @@ async def archive_loop():
         await asyncio.sleep(12)
 
 
+def reminder_pass():
+    for org in access.active_ledgers():
+        path = access.file_for(org)
+        if path.is_file():
+            try:
+                recurring.tick(path)
+            except Exception as exc:
+                logging.warning("Reminders will retry after %s", type(exc).__name__)
+
+
+async def reminder_loop():
+    while True:
+        try:
+            await asyncio.to_thread(reminder_pass)
+        except Exception as exc:
+            logging.warning("Reminder scan will retry after %s", type(exc).__name__)
+        await asyncio.sleep(60)
+
+
 @asynccontextmanager
 async def lifespan(app):
     access.setup()
     if not access.demo():
         db()
     index("")
-    task = asyncio.create_task(archive_loop()) if cloud.destination() else None
+    jobs = [asyncio.create_task(reminder_loop())]
+    if cloud.destination():
+        jobs.append(asyncio.create_task(archive_loop()))
     try:
         yield
     finally:
-        if task:
+        for task in jobs:
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
@@ -68,7 +92,7 @@ async def lifespan(app):
 app = FastAPI(
     lifespan=lifespan,
     title="PayoutLens",
-    version="4.0.0",
+    version="5.0.0",
     docs_url=None,
     redoc_url=None,
     description="Business-scoped USD cash planning, billing and payout investigations. JSON amounts are whole cents. "
@@ -93,6 +117,9 @@ def db():
 
 
 app.include_router(access.router)
+app.include_router(bank.routes(db))
+app.include_router(quality.routes(db))
+app.include_router(recurring.routes(db))
 app.include_router(book_api.routes(db))
 app.include_router(receipts.routes(db))
 

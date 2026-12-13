@@ -12,6 +12,8 @@
     <link rel="stylesheet" href="/assets/plus.css" />
     <script src="/assets/access.js" defer></script>
     <script src="/assets/app.js" defer></script>
+    <link rel="stylesheet" href="/assets/workflows.css" />
+    <script src="/assets/workflows.js" defer></script>
     <script src="/assets/desk.js" defer></script>
   </head>
   <body class="locked">
@@ -51,7 +53,7 @@
             <span data-l="sparkles"></span><span class="wide">Ask PayoutLens</span>
           </button>
           <button id="bell" class="ic" data-cmd="alerts" aria-label="Open alerts">
-            <span data-l="bell"></span><i></i>
+            <span data-l="bell"></span><i></i><span id="reminderCount" hidden></span>
           </button>
           <button class="primary createBtn" data-cmd="create">
             <span data-l="plus"></span>Create<span data-l="chevron-down"></span>

@@ -156,21 +156,87 @@ def verify(browser, url):
     go("overview")
     page.reload()
     see(".stats", "$30,462.50")
-    for route in ("overview", "transactions", "invoices", "expenses", "planner", "payouts"):
+    # Rate a real answer. Feedback must not change the ledger revision.
+    click(".assistant")
+    click("#questions button:nth-child(2)")
+    click("#reply [data-cmd=vote]")
+    see("#reply", "Rating saved")
+    click("#reply [data-cmd=quality]")
+    see("#qualityReport", "11/11")
+    close()
+    go("bank")
+    click("[data-cmd=bankExample]")
+    see(".bankPulse", "0 of 5")
+    assert page.locator("[data-cmd=bankUpload]").count() == int(
+        os.environ.get("PAYOUT_DEMO_ONLY") != "1"
+    )
+    click("[data-cmd=bankBatch]")
+    click("#matchBatch [type=submit]")
+    see(".bankPulse", "4 of 5")
+    click(".bankRow[data-id='ST-005']")
+    page.check("#feeForm [name=approved]")
+    click("#feeForm [type=submit]")
+    see(".bankPulse", "5 of 5")
+    with page.expect_download() as report:
+        click("#stage a[download]")
+    rows = report.value.path().read_text("utf-8-sig").splitlines()
+    assert len(rows) == 6 and all("matched" in r for r in rows[1:])
+    go("expenses")
+    click("#stage [data-cmd=rules]")
+    click("#sheet [data-cmd=newRule]")
+    page.fill("#ruleForm [name=party]", "Studio Broadband")
+    page.fill("#ruleForm [name=amount]", "89.50")
+    click("#ruleForm [type=submit]")
+    see(".ruleCard", "Studio Broadband")
+    close()
+    click("#bell")
+    see("#reminderFeed", "Studio Broadband")
+    click("[data-cmd=seenRules]")
+    see("#reminderFeed", "Read")
+    click("#reminderFeed .task")
+    click("[data-cmd=issueRule]")
+    click("#ruleAction [type=submit]")
+    see("#sheet", "Studio Broadband")
+    close()
+    go("overview")
+    see(".stats", "$30,450.00")
+    # A different key for an equal partial payment needs deliberate confirmation.
+    for repeat in (False, True):
+        click("#find")
+        page.fill("#quick", "INV-8280")
+        click("#matches button")
+        click("#sheet [data-cmd=settle]")
+        page.fill("#settleForm [name=amount]", "100")
+        click("#settleForm [type=submit]")
+        if repeat:
+            see("#sheet .error", "Possible duplicate payment")
+            page.check("#samePayment input")
+            click("#settleForm [type=submit]")
+        page.locator("#sheet").wait_for(state="hidden")
+        see(".stats", "$30,650.00" if repeat else "$30,550.00")
+    for route in ("overview", "transactions", "invoices", "expenses", "planner", "bank", "payouts"):
         page.goto(url + "/#" + route)
         page.locator(f'#destinations a[href="#{route}"][aria-current=page]').wait_for(
             state="attached"
         )
+        if route == "bank":
+            page.locator(".bankRow").first.wait_for()
+        if route == "planner":
+            page.locator("#calendar .scheduleRow").first.wait_for()
         for width in (1440, 1024, 768, 390, 320):
             page.set_viewport_size({"width": width, "height": 900})
-            page.wait_for_timeout(120)
+            page.evaluate(
+                "new Promise(resolve => requestAnimationFrame(()=>requestAnimationFrame(resolve)))"
+            )
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (route, width)
     click(".hamburger")
     go("invoices")
     page.locator(".triple").wait_for()
     assert not failures, failures
     page.close()
-    print("Browser workflows, persisted balances, filtered CSV and six responsive screens passed.")
+    print(
+        "Browser workflows, persisted balances, bank review, feedback, recurring bills, duplicate alerts and seven responsive screens passed."
+    )
 
 
 if __name__ == "__main__":

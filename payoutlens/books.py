@@ -63,6 +63,7 @@ class Payment(Strict):
     amount: Cents
     paid_on: Day
     payout: Key | None = None
+    confirm_revision: int | None = Field(default=None, ge=0)
 
     @field_validator("paid_on")
     @classmethod
@@ -131,7 +132,11 @@ def setup(db):
         db.execute("INSERT INTO payments SELECT * FROM prior_payments")
         db.execute("DROP TABLE prior_payments")
     db.commit()
-    db.executescript(DDL)
+    import bank
+    import quality
+    import recurring
+
+    db.executescript(DDL + bank.DDL + quality.DDL + recurring.DDL)
     db.execute("BEGIN IMMEDIATE")
     db.execute("INSERT OR IGNORE INTO books VALUES('business','My business',0,0,0)")
     if db.execute(
@@ -303,55 +308,63 @@ def configure(store, book, settings):
 def create_record(store, book, record, evidence=None):
     with store.connection() as db:
         db.execute("BEGIN IMMEDIATE")
-        if db.execute("SELECT 1 FROM records WHERE book=? AND id=?", (book, record.id)).fetchone():
-            raise Conflict(
-                "That reference is in use. Check the existing record or choose another ID."
-            )
-        if record.kind == "expense" and not record.accept_similar:
-            candidates = db.execute(
-                """SELECT id,party FROM records WHERE book=? AND kind='expense'
-                AND amount=? AND issued=?""",
-                (book, record.amount, record.issued),
-            )
-            for r in candidates:
-                if r["party"].strip().casefold() == record.party.strip().casefold():
-                    raise Conflict(
-                        f"Possible duplicate of {r['id']}. The vendor, issue date and amount match."
-                    )
-        db.execute(
-            "INSERT INTO records VALUES(?,?,?,?,?,?,?,?,?)",
-            (
-                book,
-                record.id,
-                record.kind,
-                record.party.strip(),
-                record.detail.strip(),
-                record.issued,
-                record.due,
-                record.amount,
-                record.category,
-            ),
+        insert_record(db, book, record, evidence)
+
+
+def ensure_revision(db, book, expected):
+    if db.execute("SELECT revision FROM books WHERE book=?", (book,)).fetchone()[0] != expected:
+        raise Conflict("Your ledger changed. Refresh and check the latest entries.")
+
+
+def insert_record(db, book, record, evidence=None):
+    """Insert on an existing write transaction, allowing atomic bank links and bill reviews."""
+    if db.execute("SELECT 1 FROM records WHERE book=? AND id=?", (book, record.id)).fetchone():
+        raise Conflict("That reference is in use. Check the existing record or choose another ID.")
+    if record.kind == "expense" and not record.accept_similar:
+        candidates = db.execute(
+            """SELECT id,party FROM records WHERE book=? AND kind='expense'
+            AND amount=? AND issued=?""",
+            (book, record.amount, record.issued),
         )
-        if evidence:
-            if record.kind != "expense":
-                raise Conflict("A receipt belongs to an expense.")
-            digest, content = evidence
-            if db.execute(
-                "SELECT 1 FROM evidence WHERE book=? AND digest=?", (book, digest)
-            ).fetchone():
-                raise Conflict("This same receipt image was already recorded.")
-            db.execute("INSERT INTO evidence VALUES (?,?,?,?)", (book, record.id, digest, content))
-        if record.paid:
-            db.execute(
-                "INSERT INTO payments VALUES(?,?,?,?,?,NULL,0)",
-                (book, "initial:" + record.id, record.id, record.issued, record.amount),
-            )
-        log(
-            db,
+        for r in candidates:
+            if r["party"].strip().casefold() == record.party.strip().casefold():
+                raise Conflict(
+                    f"Possible duplicate of {r['id']}. The vendor, issue date and amount match."
+                )
+    db.execute(
+        "INSERT INTO records VALUES(?,?,?,?,?,?,?,?,?)",
+        (
             book,
             record.id,
-            "Created " + record.kind + (" and recorded full payment." if record.paid else "."),
+            record.kind,
+            record.party.strip(),
+            record.detail.strip(),
+            record.issued,
+            record.due,
+            record.amount,
+            record.category,
+        ),
+    )
+    if evidence:
+        if record.kind != "expense":
+            raise Conflict("A receipt belongs to an expense.")
+        digest, content = evidence
+        if db.execute(
+            "SELECT 1 FROM evidence WHERE book=? AND digest=?", (book, digest)
+        ).fetchone():
+            raise Conflict("This same receipt image was already recorded.")
+        db.execute("INSERT INTO evidence VALUES (?,?,?,?)", (book, record.id, digest, content))
+    if record.paid:
+        db.execute(
+            "INSERT INTO payments VALUES(?,?,?,?,?,NULL,0)",
+            (book, "initial:" + record.id, record.id, record.issued, record.amount),
         )
+    log(
+        db,
+        book,
+        record.id,
+        "Created " + record.kind + (" and recorded full payment." if record.paid else "."),
+    )
 
 
 def record_payment(store, book, rid, payment):
@@ -381,6 +394,20 @@ def record_payment(store, book, rid, payment):
             raise Conflict(
                 "Check the payment date and remaining balance. Overpayments are blocked."
             )
+        similar = db.execute(
+            """SELECT p.token FROM payments p LEFT JOIN corrections c USING(book,token)
+            WHERE p.book=? AND p.record=? AND p.amount=? AND p.paid_on=?
+            AND c.token IS NULL LIMIT 1""",
+            (book, rid, payment.amount, payment.paid_on),
+        ).fetchone()
+        if similar:
+            revision = db.execute("SELECT revision FROM books WHERE book=?", (book,)).fetchone()[0]
+            if payment.confirm_revision is None:
+                raise Conflict(
+                    "Possible duplicate payment. This record already has a payment on that date for the same amount. Confirm only if a second payment occurred."
+                )
+            if payment.confirm_revision != revision:
+                raise Conflict("Payments changed. Reload and verify this receipt again.")
         fee = 0
         if payment.payout:
             source = db.execute(
@@ -422,7 +449,13 @@ def record_payment(store, book, rid, payment):
             db,
             book,
             rid,
-            "Linked payout " + payment.payout + "." if payment.payout else "Recorded a payment.",
+            "Linked payout " + payment.payout + "."
+            if payment.payout
+            else ("Confirmed separate same-day payment of " if similar else "Recorded payment of ")
+            + str(payment.amount)
+            + " cents on "
+            + payment.paid_on
+            + ".",
         )
         return True
 
@@ -485,6 +518,15 @@ def load(store, book):
                         value=-payment["fee"],
                     )
                 )
+        rules = [
+            dict(r)
+            for r in db.execute(
+                "SELECT * FROM bill_rules WHERE book=? AND active=1 ORDER BY next_due,id", (book,)
+            )
+        ]
+        bank_open = db.execute(
+            "SELECT COUNT(*) FROM bank_rows WHERE book=? AND token IS NULL", (book,)
+        ).fetchone()[0]
         plans = [
             dict(
                 name=row["name"],
@@ -519,7 +561,15 @@ def load(store, book):
                         item.setdefault("links", []).append(
                             {"id": row["payout_id"], "fee": model.charges[0].fee_cents}
                         )
-    return assemble(profile, list(entries.values()), moves, plans, history, today())
+    import recurring
+
+    ref = today()
+    return {
+        **assemble(profile, list(entries.values()), moves, plans, history, ref),
+        "recurring": rules,
+        "scheduled": recurring.upcoming(rules, ref),
+        "bank_open": bank_open,
+    }
 
 
 def assemble(profile, entries, moves, plans, history, ref):
@@ -632,6 +682,12 @@ def forecast(data, scenario):
             value = (r["balance"] * scenario.collection + 50) // 100
         if when <= stop and value:
             flows[when].append(dict(id=r["id"], party=r["party"], amount=value))
+    for item in data.get("scheduled", []):
+        when = max(day(item["date"]), ref + timedelta(days=1))
+        if when <= stop:
+            flows[when].append(
+                dict(id=None, rule=item["rule"], party=item["party"], amount=-item["amount"])
+            )
     if scenario.extra:
         flows[ref + timedelta(days=scenario.extra_day)].append(
             dict(id=None, party="One-time cost", amount=-scenario.extra)
@@ -663,7 +719,17 @@ def reset_demo(store, revision):
             (revision,),
         ).rowcount:
             raise Conflict("Practice data changed. Reload before resetting.")
-        for table in ("book_events", "corrections", "evidence", "payments", "records", "plans"):
+        for table in (
+            "bill_rules",
+            "answers",
+            "bank_rows",
+            "book_events",
+            "corrections",
+            "evidence",
+            "payments",
+            "records",
+            "plans",
+        ):
             db.execute(f"DELETE FROM {table} WHERE book='demo'")
         seed(db, today())
 
@@ -701,6 +767,13 @@ def reverse(store, book, rid, data):
             != data.revision
         ):
             raise Conflict("The ledger changed. Refresh before reversing a payment.")
+        linked = db.execute(
+            "SELECT bank_id FROM bank_rows WHERE book=? AND token=?", (book, data.token)
+        ).fetchone()
+        if linked:
+            raise Conflict(
+                f"Unlink bank line {linked[0]} in Bank matching before reversing this payment."
+            )
         db.execute(
             "INSERT INTO corrections VALUES (?,?,?,?,?,?)",
             (book, data.token, data.key, data.reason.strip(), now(), access.actor.get()),

@@ -54,12 +54,23 @@ def recover(data, request):
                 "party": r["party"],
                 "balance": r["balance"],
                 "late": r["late"],
+                "history_count": r["history_count"],
+                "lag_days": r["lag_days"] if r["history_count"] >= 3 else None,
                 "expected": (day(r["expected"]) + timedelta(days=scenario.delay)).isoformat(),
                 "gain": improvement,
                 "remaining_gap": max(0, gap - improvement),
             }
         )
-    ranked.sort(key=lambda r: (r["remaining_gap"], -r["late"], -r["gain"], r["id"]))
+    ranked.sort(
+        key=lambda r: (
+            r["remaining_gap"],
+            -r["late"],
+            r["lag_days"] if r["lag_days"] is not None else 10**9,
+            r["expected"],
+            -r["gain"],
+            r["id"],
+        )
+    )
     out = {
         "options": ranked,
         "original": original,
@@ -136,6 +147,20 @@ def parse(question):
     ):
         raise Clarify(
             "I can model a collection delay, collection percentage or one extra cost. Enter amounts and timing in Cash planner."
+        )
+    if re.search(
+        r"\b(?:each|every|weekly|monthly|instead|except|twice|half|quarter|fewer|less|more|not|never)\b|[$%]\s*-\s*\d",
+        q,
+    ):
+        raise Clarify(
+            "Use one collection rate, one delay or one extra cost. For a repeating bill, open Recurring bills."
+        )
+    if re.search(
+        r"\b(?:customers?|clients?|they)\b.{0,25}\bpay\w*\s+(?:us\s+|me\s+)?\$|\b(?:receive|collect)\w*\s+(?:only\s+)?\$",
+        q,
+    ):
+        raise Clarify(
+            "For a customer payment in dollars, select an open invoice in Cash recovery. Extra costs are money out."
         )
     args = {}
 
@@ -216,6 +241,8 @@ def parse(question):
         raise Clarify(
             "What should change? Specify the percentage collected, delay in days or a one-time cost with a day."
         )
+    if re.search(r"\b(?:bill|cost|rent|expense|payroll)\w*\b", q) and "extra" not in args and args:
+        raise Clarify("Include an amount and a day for the bill or leave that assumption out.")
     if args.get("delay", 0) > 60:
         raise Clarify("Choose a collection delay from 0 to 60 days.")
     try:

@@ -104,6 +104,16 @@ def companies():
         return [r[0] for r in conn.execute("SELECT id FROM orgs")]
 
 
+def active_ledgers():
+    if not demo():
+        return companies()
+    with catalog() as db:
+        return [
+            r[0]
+            for r in db.execute("SELECT DISTINCT org FROM sessions WHERE expiry>?", (time.time(),))
+        ]
+
+
 def session_key(request):
     return hashlib.sha256(request.cookies.get(COOKIE, "").encode()).hexdigest()
 
@@ -339,8 +349,12 @@ def permitted(person, path, method):
             and method != "GET"
         ):
             return False
-        return not path.endswith(("/snapshot", "/scan"))
+        return not path.endswith(("/snapshot", "/scan", "/bank/import"))
     if method in ("GET", "HEAD"):
+        return True
+    if method == "POST" and path.endswith("/notices/read"):
+        return True
+    if method == "PUT" and "/feedback/" in path:
         return True
     if role == "viewer":
         return method == "POST" and (

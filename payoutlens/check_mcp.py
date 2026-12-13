@@ -20,6 +20,7 @@ async def check():
             "business_snapshot",
             "forecast_cash",
             "compare_recovery",
+            "bank_summary",
             "list_cases",
             "trace_payout",
             "search_guidance",
@@ -56,7 +57,14 @@ async def check():
             shifted.structuredContent["ending"]
             == projection.structuredContent["scenario"]["ending"]
         )
-        print("MCP passed. All seven read-only tools responded over stdio.")
+        state = await client.call_tool("bank_summary", {})
+        assert (
+            not state.isError
+            and state.structuredContent["unmatched"] == 5
+            and state.structuredContent["no_candidate"] == 1
+        )
+        assert "rows" not in state.structuredContent
+        print("MCP passed. All eight read-only tools responded over stdio.")
 
 
 if __name__ == "__main__":

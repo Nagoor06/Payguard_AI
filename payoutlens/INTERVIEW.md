@@ -1,5 +1,20 @@
 # PayoutLens | A4A interview walkthrough
 
+## Choose one walkthrough
+
+[Open the bank example](https://payoutlens-nagoor.onrender.com/#bank) · [Open the cash planner](https://payoutlens-nagoor.onrender.com/#planner?delay=7) · [API docs](https://payoutlens-nagoor.onrender.com/docs)
+
+### Bank review in 90 seconds
+
+A bank line might represent a payment that already exists in the ledger. Recording it again would change reported cash. My design separates importing evidence, matching payments and creating a missing expense.
+
+1. Load the example statement. Open the four exact suggestions. Confirm the selected links and explain why the cash balance stays unchanged.
+2. Inspect the $12.50 monthly account fee. With human approval, post and link the missing debit in a single transaction. On a fresh demo, the balance moves from $28,462.50 to $28,450.00.
+3. Ask the assistant which bank lines remain unmatched. Show the feedback controls. Explain why a user rating measures perceived helpfulness and the authored checks measure known regressions.
+4. For a design follow-up, show how two partial payments with equal amounts and dates need explicit confirmation. A correction keeps its history. A bank-linked payment must be unlinked first.
+
+For the original cash flow demo, start a fresh session. A recorded expense changes the forecast.
+
 ## Start with one decision
 
 A studio owner has $28,462.50 in cash and payroll is six days away. They want to keep at least $18,000 in reserve. Can they do that if customers pay a week late? Which invoice explains the gap, and what changes if a customer pays part of an overdue invoice today?
@@ -49,7 +64,14 @@ In **Payout review → Invoice and payment**, select **Review**, set **Reviewed*
 | How would this scale? | For a small book the dashboard reads a consistent snapshot and builds aggregates in memory. For many businesses, move from per-company SQLite files to managed SQL with tenant controls, server pagination, incremental summaries and background fitting. A production accounting system would also need journal entries, refunds, disputes and bank reconciliation controls. |
 | What would you measure in a pilot? | Pick time to explain a mismatch, incorrect duplicate flags, forecast error by horizon, and how often users can correctly identify the cause of a shortfall. Compare with the existing workflow. No customer savings have been measured here. |
 
+## Walk through a recurring expense
+
+Schedule a monthly $89.50 internet bill due in three days. Show the reminder and inspect the outgoing projection. Approve the bill, then reopen the same day in Cash planner. The amount appears exactly once. Marking a reminder read does not change the ledger. The job has a unique reminder key, and separate reviewers have separate read states.
+
 ## Where to open the code
+
+- In bank.py trace signed net matching, reference checks and confirmation inside a write transaction. Open tests/test_v5.py to demonstrate conflicting imports and concurrent payment attempts.
+- In recurring.py compare the forecast occurrences with the next actionable reminder. Inspect quality.py to distinguish user ratings, input parsing, clarification and retrieval checks.
 
 - Show advisor.py for the validated forecast, early receipt ranking and minimum calculation. At $1,917.49 the sample is still one cent below reserve. See tests/test_v4.py for that boundary, the migration and the isolated guest checks.
 - Open receipts.py and access.py for the evidence review and access rules.
@@ -57,7 +79,7 @@ In **Payout review → Invoice and payment**, select **Review**, set **Reviewed*
 - Show the payment transaction and forecast function in books.py. Walk through one idempotent retry in tests/test_books.py.
 - Compare the issue-time training cutoff in collection_risk.py with the deterministic cash calculation.
 - Show the order map in engine.py. Matching by order takes expected linear time in charges and sales rows. Two equal prices alone supply insufficient evidence.
-- Show guidance.py and mcp_server.py for retrieval, optional generation and seven read-only tools. The default MCP book is fresh practice data. Explicit workspace access reads your business summaries and saved payouts.
+- Show guidance.py and mcp_server.py for retrieval, optional generation and eight read-only tools. The default MCP book is fresh practice data. Explicit workspace access reads your business summaries and saved payouts.
 - Show cloud.py and book_backup.py for conditional writes, integrity checks and restore. Infrastructure is provided for AWS. Tests use Moto.
 
 Describe the parts you personally implemented, tested and can defend. Be clear about AI assistance, synthetic examples, simulated provider calls and the scope of validation.

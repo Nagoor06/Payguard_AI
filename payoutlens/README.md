@@ -1,4 +1,4 @@
-# PayoutLens 4.0
+# PayoutLens 5.0
 
 PayoutLens helps a small business understand upcoming cash shortages, collect invoices, review spending and investigate duplicate sales across a processor payout, bank deposit and sales records. It includes a FastAPI backend, local SQLite database, browser UI, read-only MCP server, source retrieval, optional Ollama generation and private Amazon S3 backups. It is independent of Intuit and Stripe.
 
@@ -7,6 +7,13 @@ PayoutLens helps a small business understand upcoming cash shortages, collect in
 The temporary demo opens without a login. Each visitor gets a separate sample book. Use fictional data only. For the fastest walkthrough, [open the seven-day delay](https://payoutlens-nagoor.onrender.com/#planner?days=30&delay=7&collection=100&extra=0&extra_day=7) and choose **Compare early payment options**.
 
 A studio has $28,462.50 in the bank. Payroll is six days away. A one-week delay in collections would take cash $1,917.50 below its reserve. Which customer could help close the gap, and how much would have to arrive today?
+
+### Try bank matching in 90 seconds
+
+1. Open [Bank matching](https://payoutlens-nagoor.onrender.com/#bank) and select **Use example statement**. The book starts with $28,462.50. Importing five lines changes no balances.
+2. Select **Review 4 exact matches**. Compare references and amounts, then confirm the selected links. The existing payments stay in the book. Bank matching never adds another sale.
+3. Open **Monthly account fee**. Verify that the $12.50 debit is missing. Approve the expense and choose **Record and match**. A fresh example now has $28,450 in cash, five links and zero unmatched dollars.
+4. Ask **Which bank lines are unmatched?** and rate the answer. Open **Answer quality** to compare actual feedback with authored test results. Start a fresh session before running the original payroll example.
 
 ## Start on Windows
 
@@ -22,7 +29,7 @@ Create a local owner account on first launch. Use a unique password of 12–128 
 
 For **Scan a receipt**, install Tesseract with English language data and make the `tesseract` command available. The app also checks the default Windows installation folder. Verify with `tesseract --list-langs` and look for `eng`. The [Tesseract installation guide](https://tesseract-ocr.github.io/tessdoc/Installation.html) covers platform options. You can always enter expenses manually. The Docker demo includes OCR.
 
-Upgrading from version 3? Stop the app and copy the entire local data directory before first launch. The payments table migrates on startup. The first owner controls the existing local data. Keep that computer and its filesystem private. There is no email password reset.
+Upgrading from a previous release? Stop the app and copy the entire local data directory before first launch. The payments table migrates on startup. The first owner controls the existing local data. Keep that computer and its filesystem private. There is no email password reset.
 
 ## Try a cash shortfall in two minutes
 
@@ -39,10 +46,36 @@ The business name opens the workspace selector. **My workspace** starts empty an
 
 To practice again, choose the demo and **Business settings → Reset demo**. Confirm only if you want to replace its practice ledger, plans and activity with a sample anchored on today's date. This leaves payout reviews and My workspace intact. Existing version 2 payouts are retained when using the same local database. Back up that database with the app stopped before a migration.
 
-## Four v4 workflows to explore
+## V5 workflows and boundaries
+
+| Area | How to use it | Safeguard |
+| --- | --- | --- |
+| Partial receipts | Try entering the same partial amount twice on one invoice and date. | An identical key is safe to replay. A new key needs explicit confirmation against the current revision. Reversed payments are excluded. |
+| Bank matching | Use **Bank matching** or the shortcut in Transactions. Download the report to review linked references. | One bank line can link to one active net payment. The API rechecks amount, sign, date, availability and revision. Unlink before reversing. |
+| Feedback | Rate the answer in **Ask PayoutLens**, then open **Answer quality**. | One editable vote per user-owned answer. The latest 500 events per book retain actor, time, topic, source presence, tool mode and rating. No question or answer text is retained in this log. |
+| Recurring commitments | **Expenses & bills → Recurring bills → New schedule**. Choose weekly or monthly. Review the next occurrence from the bell and create an unpaid bill, skip once or end the series. | The open schedule affects projections once. Approval replaces that occurrence with a real bill. The app never sends money. |
+| Reminders | The in-process worker checks every minute while the server is running. Read receipts are user-specific. | A unique reminder key suppresses retries. The worker catches up after restart. Only the next occurrence of each schedule is due for review, starting seven days ahead. No email or device push is sent. |
+
+### Importing a statement locally
+
+Use one USD account per book. Choose a UTF-8 CSV of at most 500 rows and 512 KiB. Each posted bank ID must be stable across exports. Use a signed decimal amount, for example
+
+```csv
+bank_id,date,description,amount
+B101,2026-06-02,Maple Studio INV-107,97.00
+B102,2026-06-02,Monthly account fee,-12.50
+```
+
+Identical lines are reused. A changed line with an existing ID rolls back the entire import. A deposit matches the receipt less any linked processor fee. A debit matches a paid expense. A difference of up to three calendar days is allowed. Batch approval requires an exact reference and a single uncontested candidate. Review all other suggestions individually. Unmatched exposure sums absolute amounts to avoid cancellation. The view reports activity for imported lines and separately lists unlinked ledger payments inside the date range. It cannot certify the opening or closing bank balance. Multiple accounts, transfers, split settlements and FX need separate handling.
+
+### Scheduling details
+
+Monthly schedules remember the original day and use the last day of short months. A January 31 schedule returns to March 31 after February. The planner includes all active occurrences inside its horizon, including overdue items at the first forecast day. Verify outstanding drafts before you use the forecast. Skip the schedule occurrence if the bill was already entered manually. Ended series preserve existing bills. The private business snapshot includes schedules and statement links. Feedback and read notifications stay local.
+
+## Cash and evidence workflows
 
 - **Validated questions.** Ask “What if I collect 80% of invoices?” to see a low of $18,042.50. Then try “What if customers pay 7 days late and I pay a $500 bill on day 4?” for $15,582.50. The answer links to the same planner inputs. Try omitting the bill date. The assistant should ask for it. The parser supports a small English grammar. Check the assumptions before acting.
-- **Cash recovery.** The advisor examines up to 60 of the oldest open invoices. It simulates receiving cash now and reduces the future amount on each invoice. It sorts by remaining shortfall, then days overdue and improvement. For one invoice, binary search finds the smallest whole-cent receipt that keeps every day at or above reserve when possible. This works because the assumed collection rate is at most 100%. An early receipt can only maintain or raise each day's projected balance. This is a timing calculation. Actual collection is uncertain.
+- **Cash recovery.** The advisor examines up to 60 of the oldest open invoices. It simulates receiving cash now and reduces the future amount on each invoice. It prioritizes the smallest remaining shortfall, then longer overdue balances, shorter historical delays, earlier expected dates and larger improvements. For one invoice, binary search finds the smallest whole-cent receipt that keeps every day at or above reserve when possible. This works because the assumed collection rate is at most 100%. An early receipt can only maintain or raise each day's projected balance. This is a timing calculation. Actual collection is uncertain.
 - **Receipt review.** Scan the example or a local PNG/JPEG up to 4 MiB and 12 megapixels. OCR runs locally. Date parsing assumes ISO or US month-first dates. Keyword rules suggest a category. Review the image and editable fields before approving. A normalized JPEG and its SHA-256 digest are saved with the expense. The image digest detects an identical normalized scan, while the same vendor, day and amount trigger an additional check.
 - **Corrections.** Open a payment and give a reason to reverse a mistaken entry. The ledger retains the original, actor, time and reason. A correction removes that payment and linked fee from past balances and reopens the amount. Reapplying a reviewed payout uses a fresh key. Actual refunds, bank transfers and journal posting are outside this prototype.
 
@@ -75,7 +108,7 @@ Each browser receives a different temporary database and a session lasting up to
 ## How the financial features work
 
 - **Cash ledger** uses integer cents. Each partial payment updates the balance once. A client-supplied key makes an identical retry safe. A different payload with the same key or a payment above the open balance returns HTTP 409. The database checks and posts under one write transaction. Creation and payments are append-only through the UI.
-- **Cash planner** builds daily closing balances from open items. For unpaid invoices with at least three settled payments for that customer, the base uses the median nonnegative delay of up to 12 recent settlements. Fewer observations use the due date. Overdue invoices start seven days ahead. Bills use their due dates. The first possible event is tomorrow. Today is included when finding the low. Delays, collection percentages and extra costs affect the scenario only. The planner assumes no new sales or unentered commitments.
+- **Cash planner** builds daily closing balances from open items and scheduled commitments. For unpaid invoices with at least three settled payments for that customer, the base uses the median nonnegative delay of up to 12 recent settlements. Fewer observations use the due date. Overdue invoices start seven days ahead. Bills use their due dates. The first possible event is tomorrow. Today is included when finding the low. Delays, collection percentages and extra costs affect the scenario only. The planner assumes no new sales or unentered commitments.
 - **Unusual spending** compares a paid expense with up to 24 earlier paid items in its category. With six or more observations, flag amounts above the median by more than the largest of $100, 60% of the median and three scaled median absolute deviations. The result prompts review. A large annual subscription could be legitimate.
 - **Late payment risk** is a local scikit-learn logistic regression predicting settlement over three days late. Its two inputs are the share over three days late and mean nonnegative delay capped at 30 days per payment, scaled to weeks. It looks back at up to 12 completed invoices for the same customer before the issue date and requires at least three. The model for an open invoice also trains only on earlier known outcomes. Customer matching uses the trimmed, case-insensitive display name, so name collisions remain possible.
 - **Evaluation** uses a time split. A validation invoice must be issued on or after the cutoff. All training labels must already have settled before the cutoff. The app shows the mean squared error of predicted probabilities (Brier score) and the error from predicting the training late rate for everyone. It withholds results when the history is insufficient. Settled-only labels create selection bias. Synthetic scores cannot establish real-world calibration. Predictions never alter the cash forecast.
@@ -94,7 +127,7 @@ Each browser receives a different temporary database and a session lasting up to
 - Each payout input is one USD bank deposit, its automatic processor payout and the corresponding sales records for one merchant. Rows are normalized to the included schema. Original exports from arbitrary providers need mapping first.
 - Use integer cents for JSON and decimal US dollars for CSV or the entry form. Each charge needs a distinct merchant order ID. A matching sales document needs that same reference. The program flags missing references instead of pairing by price. A linked payment settles one full invoice and does not count as another sale.
 - The separate invoice ledger supports partial payments. In the payout import, split payments, taxes, tips, disputes, refunds, mixed currencies, multiple charges per order and many-to-many invoice applications require a broader accounting model. Keep those outside this version. A potential duplicate still needs human verification.
-- CSV files require exactly the headers shown in examples/studio.csv. Use a single bank row, one or more charge rows and receipt, invoice or payment rows. For a payment, fill invoice_id. IDs must begin with a letter or digit and may include underscores and dashes. The import limit is 2 MiB. Exact resubmissions reuse the stored snapshot. If the same ID arrives with different normalized data, the API returns 409. Use a new ID for an amended snapshot.
+- Payout CSV files require exactly the headers shown in examples/studio.csv. The separate bank statement importer uses the four-column format above. Use a single bank row, one or more charge rows and receipt, invoice or payment rows. For a payment, fill invoice_id. IDs must begin with a letter or digit and may include underscores and dashes. The import limit is 2 MiB. Exact resubmissions reuse the stored snapshot. If the same ID arrives with different normalized data, the API returns 409. Use a new ID for an amended snapshot.
 - The default database is `~/.payoutlens/workspace.db`. Set PAYOUT_DB before starting to use a separate workspace. Exported reports are human-readable audit files. Use **Original JSON** for a round trip.
 - The regular local server binds to loopback. Only the temporary profile is intended for an internet-facing interview demo.
 - **S3 is opt-in.** See [the AWS setup and recovery guide](infra/README.md). Without configuration the app keeps local copies. Both the demo ledger and six sample payouts stay local. User payout archives sync automatically once configured. The business ledger uses an explicit snapshot.
@@ -126,6 +159,13 @@ Replace BOOK with demo or business. All dates use YYYY-MM-DD. Record amounts, fe
 
 | Operation under /api/books/BOOK | Purpose |
 | --- | --- |
+| GET /bank, /bank/report.csv, /bank/template.csv | Inspect match candidates, download decisions or get statement headers |
+| POST /bank/example, /bank/import | Load the sample or import a local statement |
+| POST /bank/confirm, /bank/{id}/link, /bank/{id}/unlink | Confirm unique references, accept a single eligible link or unlink |
+| POST /bank/{id}/expense | Approve a missing debit as one paid expense and link it atomically |
+| POST /recurring, /recurring/{id} | Create a schedule or issue, skip or end the current occurrence |
+| GET /notices, POST /notices/read | View or acknowledge recurring bill reminders |
+| PUT /feedback/{ticket}, GET /quality | Rate an answer and inspect aggregate results |
 | GET /dashboard?days=30 | Current book, payment history, categories and 7, 30, 90 or 180 days of cash activity |
 | GET /collection-risk | Local risk ranking, supporting history and evaluation |
 | POST /recovery | Compare an early collection using scenario, optional invoice, amount and revision |
@@ -197,7 +237,7 @@ The stdio server shares the same calculation and retrieval functions as the REST
 .\.venv\Scripts\python.exe check_mcp.py
 ```
 
-It launches the child process, initializes a session and calls **list_cases**, **trace_payout**, **analyze_payout**, **search_guidance**, **business_snapshot**, **forecast_cash** and **compare_recovery**. The last three use a fresh synthetic book by default, independent of browser practice edits. With workspace access enabled they summarize the primary company’s My workspace. The first two expose synthetic cases by default. The third can inspect supplied JSON without saving it. For workspace access explicitly pass PAYOUT_MCP_WORKSPACE=1 to the MCP server process, and the same PAYOUT_DB if overridden. Only enable this for a trusted host that may read those records. The server has no tools for cloud storage or financial writes.
+It launches the child process, initializes a session and calls **list_cases**, **trace_payout**, **analyze_payout**, **search_guidance**, **business_snapshot**, **forecast_cash**, **compare_recovery** and **bank_summary**. The last four use a fresh synthetic book by default, independent of browser practice edits. With workspace access enabled they summarize the primary company’s My workspace. The first two expose synthetic cases by default. The third can inspect supplied JSON without saving it. For workspace access explicitly pass PAYOUT_MCP_WORKSPACE=1 to the MCP server process, and the same PAYOUT_DB if overridden. Only enable this for a trusted host that may read those records. The server has no tools for cloud storage or financial writes.
 
 Example client configuration, after substituting the full paths on your machine.
 
@@ -219,6 +259,12 @@ These are read-only HTTP clients for test environments. No user credentials are 
 Choose **Payout review → New payout → Sandbox APIs**. Supply one paid automatic Stripe test payout ID, an independent bank amount and selected QuickBooks sandbox references, one per line using SalesReceipt:121 or Invoice:65. References are company-internal IDs. Use a USD test company with explicit USD CurrencyRef records. Set metadata.order_id on each Stripe charge and a matching token such as order_id=ORD-451 in the QuickBooks PrivateNote. This is a merchant mapping convention. Missing bookkeeping links stay unresolved. If a provider request fails the import is aborted. The app does not act as an OAuth enrollment flow or download the bank feed.
 
 [Stripe payout reconciliation](https://docs.stripe.com/payouts/reconciliation) · [QuickBooks sandbox](https://developer.intuit.com/app/developer/qbo/docs/develop/sandboxes) · [SalesReceipt](https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/SalesReceipt)
+
+## Continuous validation
+
+Run `python ci.py` in the project environment with requirements-test.txt installed. It launches isolated unit and integration tests, six payout fixtures, eleven retrieval questions, sixteen forecast and clarification probes and all eight MCP tools. Install Playwright and Chromium, then run `python ci.py --browser` for full browser checks in local and temporary modes across seven pages. Tesseract with English language data is needed for the OCR checks.
+
+The Docker build must pass the backend checks before it can produce the release image. Test dependencies remain in a separate build stage. The free Render demo still uses a manually triggered deployment on the existing payoutlens-v4 branch.
 
 ## Verify the project
 

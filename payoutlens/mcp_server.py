@@ -10,6 +10,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 import advisor
+import bank
 import books
 from database import Missing, Store
 from engine import Submission, analyze, load_cases
@@ -165,6 +166,17 @@ def compare_recovery(
         "new_low": result["lowest"]["cash"] if result else None,
         "ending": result["ending"] if result else None,
     }
+
+
+@server.tool(annotations=READ)
+def bank_summary() -> dict[str, Any]:
+    """Summarize unmatched bank and ledger entries without exposing descriptions or posting links."""
+    if WORKSPACE:
+        return bank.summary(WORKSPACE, "business")
+    with tempfile.TemporaryDirectory() as tmp:
+        sample = Store(Path(tmp) / "practice.db")
+        bank.example(sample)
+        return bank.summary(sample, "demo")
 
 
 if __name__ == "__main__":

@@ -11,9 +11,11 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import Field
 
 import advisor
+import bank
 import book_backup
 import books
 import collection_risk
+import quality
 from books import Scenario, Scope
 from engine import Key, Strict, usd
 from guidance import explain
@@ -45,7 +47,7 @@ def answer(data, question, days=30, use_model=True):
     route = "overview"
     ids = []
     if re.search(
-        r"\b(forecast|reserve|projected|projection|delay|delayed|scenario|runway|next month|shortfall|what if|tomorrow|days? late|weeks? late|extra cost|day \d+|cash in \d+ days)\b|%|\bpercent\b",
+        r"\b(forecast|reserve|projected|projection|delay|delayed|scenario|runway|next month|shortfall|what if|tomorrow|days? late|weeks? late|extra cost|day \d+|cash in \d+ days|next \d+ days|in \d+ weeks)\b|%|\bpercent\b",
         q,
     ):
         result = advisor.scenario_answer(data, question)
@@ -190,7 +192,31 @@ def routes(db):
     @router.post("/ask")
     def ask(book: Scope, data: Ask):
         """Select a supported business question and return facts with evidence."""
-        return answer(books.load(db(), book), data.question, data.days)
+        q = data.question.casefold()
+        if re.search(
+            r"\b(?:bank (?:statement|lines?|matching|entries|transactions?)|reconcil\w*|unmatched)\b",
+            q,
+        ):
+            info = bank.summary(db(), book)
+            n = info["unmatched"]
+            if not info["count"]:
+                text = "No statement is loaded. Open Bank matching to review a statement."
+            elif n:
+                text = f"{n} of {info['count']} bank lines still need review. Their absolute amounts total {usd(info['unmatched_absolute_cents'])}. {info['no_candidate']} have no eligible payment. Confirm links before adding any new entries."
+            else:
+                text = f"All {info['count']} bank lines are matched. Net matched activity is {usd(info['net_matched_cents'])}. Check any unlinked ledger payments before closing the period."
+            topic = "bank feed duplicate transactions review before adding"
+            evidence = explain({"notes": [text], "topic": topic}, data.question, query_hint=topic)
+            response = {
+                "route": "bank",
+                "ids": [],
+                "text": text,
+                "summary": info,
+                **{k: evidence[k] for k in ("sources", "retrieval", "draft", "generation")},
+            }
+        else:
+            response = answer(books.load(db(), book), data.question, data.days)
+        return quality.track(db(), book, response)
 
     @router.get("/export.csv")
     def export(

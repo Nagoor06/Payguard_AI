@@ -12,8 +12,10 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 import access
+import bank
 import books
 import cloud
+import recurring
 from database import Conflict, Store
 from engine import Key, Strict
 
@@ -68,7 +70,9 @@ class ImageFile(Strict):
 
 
 class Snapshot(Strict):
-    schema_version: Literal[1, 2] = 2
+    schema_version: Literal[1, 2, 3] = 3
+    bill_rules: list[recurring.StoredRule] = Field(default_factory=list)
+    bank_rows: list[bank.StoredLine] = Field(default_factory=list)
     corrections: list[Reversal] = Field(default_factory=list)
     evidence: list[ImageFile] = Field(default_factory=list)
     profile: books.Settings
@@ -107,6 +111,18 @@ class Snapshot(Strict):
                 raise ValueError("Payment or fee out of range.")
             if p.payout and (p.amount != r.amount or r.kind != "invoice"):
                 raise ValueError("Invalid linked payout.")
+        active = {p.token: p for p in self.payments if p.token not in void}
+        linked = set()
+        for row in self.bank_rows:
+            if row.token is None:
+                continue
+            p = active.get(row.token)
+            if not p or p.token in linked:
+                raise ValueError("Invalid bank link.")
+            net = p.amount - p.fee if by_id[p.record].kind == "invoice" else -p.amount
+            if not bank.matches(row.model_dump(), net, p.paid_on):
+                raise ValueError("Inconsistent bank amount or posting date.")
+            linked.add(p.token)
         return self
 
 
@@ -123,6 +139,8 @@ def capture(store):
 
         return Snapshot(
             profile=rows("books")[0],
+            bill_rules=rows("bill_rules"),
+            bank_rows=rows("bank_rows"),
             corrections=rows("corrections"),
             evidence=[
                 {**e, "image": base64.b64encode(e["image"]).decode()} for e in rows("evidence")
@@ -199,7 +217,7 @@ def restore(store, key, s3=None):
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT revision FROM books WHERE book='business'").fetchone()[0] or any(
             db.execute(f"SELECT 1 FROM {t} WHERE book='business' LIMIT 1").fetchone()
-            for t in ("records", "payments", "book_events", "plans")
+            for t in ("bill_rules", "bank_rows", "records", "payments", "book_events", "plans")
         ):
             raise Conflict("Choose an empty destination. Restore cannot overwrite a business.")
         db.execute(
@@ -233,6 +251,21 @@ def restore(store, key, s3=None):
             "INSERT INTO evidence VALUES('business',?,?,?)",
             [(r.record, r.digest, r.content()) for r in doc.evidence],
         )
+        db.executemany(
+            "INSERT INTO bank_rows VALUES('business',?,?,?,?,?,?,?)",
+            [
+                (r.bank_id, r.posted, r.description, r.amount, r.token, r.linked_at, r.linked_by)
+                for r in doc.bank_rows
+            ],
+        )
+        db.executemany(
+            "INSERT INTO bill_rules VALUES('business',?,?,?,?,?,?,?,?)",
+            [
+                (r.id, r.party, r.category, r.amount, r.cadence, r.anchor, r.next_due, r.active)
+                for r in doc.bill_rules
+            ],
+        )
+        recurring.seed_notices(db, books.today())
     return p.revision
 
 

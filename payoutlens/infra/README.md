@@ -73,7 +73,7 @@ The restore procedure verifies the hash and validates the source, revision and e
 
 The navigation storage status counts payout archives only. For a separate business recovery point, switch from Northstar Studio to **My workspace**, then choose **Business settings → Back up to S3 → Upload snapshot**. This action is manual. Any later changes need another snapshot. The demo ledger never goes to S3.
 
-Each snapshot captures the business profile, invoices, expenses, payments, linked payout references, corrections, normalized receipt images, activity and saved scenarios in a single consistent database read. It uploads a private ZIP under the configured finance/ prefix. The API verifies the archive by reading it back and checking its SHA-256 digest. The configured bucket should be versioned and accessible only to trusted roles. An integrity digest alone cannot prove who wrote an object. Use a distinct prefix for every independent installation.
+Each snapshot captures the business profile, invoices, expenses, payments, linked payout references, corrections, normalized receipt images, imported bank statement lines, bank matches, bill schedules, activity and saved scenarios in a single consistent database read. It uploads a private ZIP under the configured finance/ prefix. The API verifies the archive by reading it back and checking its SHA-256 digest. The configured bucket should be versioned and accessible only to trusted roles. An integrity digest alone cannot prove who wrote an object. Use a distinct prefix for every independent installation.
 
 Use the same environment settings and Python environment as above. To take a snapshot at the command line or list available keys, run the following in PowerShell.
 

@@ -1,4 +1,4 @@
-PAYOUTLENS 4.0  |  Small-business cash planning and payout review
+PAYOUTLENS 5.0  |  Small-business cash planning and payout review
 
 Start the application
 
@@ -12,6 +12,13 @@ Start the application
    workspace. Use Business settings to set opening cash and a reserve.
 5. Optional receipt OCR needs Tesseract with English data. See README.md.
 6. Stop with Ctrl+C. Your data persists in ~/.payoutlens/workspace.db.
+
+Quick bank demo
+- Open Bank matching and use the example statement. Review the four exact
+  references. Approving those links leaves cash unchanged. The remaining
+  $12.50 fee needs an explicit expense approval.
+- Try a recurring bill in Expenses & bills. Review a reminder from the bell.
+- Reset the practice book before rehearsing the original numbers below.
 
 Try the interview demo
 

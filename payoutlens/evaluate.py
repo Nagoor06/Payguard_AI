@@ -46,7 +46,14 @@ def main():
     print(
         f"\n{hits}/{len(QUESTIONS)} top results matched an authored example. No held-out user data."
     )
-    if passed != len(cases) or hits != len(QUESTIONS):
+    from quality import evaluate
+
+    probes = [item for item in evaluate() if item["group"] != "retrieval"]
+    errors = [item["question"] for item in probes if not item["passed"]]
+    print(f"{len(probes) - len(errors)}/{len(probes)} scenario and clarification checks passed.")
+    if errors:
+        print("Failed probes", errors)
+    if passed != len(cases) or hits != len(QUESTIONS) or errors:
         raise SystemExit(1)
 
 

@@ -12,3 +12,8 @@
 **/*.db*
 **/*secret*
 **/.env*
+!requirements-test.txt
+!tests/
+!tests/*.py
+**/__pycache__
+**/*.pyc
