@@ -30,49 +30,70 @@ def default_file():
 
 class Store:
     def __init__(self, path=None):
-        from books import setup
-
         self.path = Path(path) if path is not None else default_file()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
             db.execute("PRAGMA journal_mode=WAL")
-            db.executescript("""
-                CREATE TABLE IF NOT EXISTS payouts (
-                    payout_id TEXT PRIMARY KEY,
-                    name TEXT NOT NULL,
-                    origin TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    payload TEXT NOT NULL,
-                    bank_cents INTEGER NOT NULL,
-                    finding TEXT NOT NULL,
-                    state TEXT NOT NULL DEFAULT 'open'
-                      CHECK(state IN ('open','follow_up','reviewed')),
-                    revision INTEGER NOT NULL DEFAULT 0
-                );
-                CREATE TABLE IF NOT EXISTS events (
-                    event_id INTEGER PRIMARY KEY,
-                    payout_id TEXT NOT NULL REFERENCES payouts(payout_id),
-                    at TEXT NOT NULL, action TEXT NOT NULL, note TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS archives (
-                    payout_id TEXT PRIMARY KEY REFERENCES payouts(payout_id),
-                    raw BLOB NOT NULL, suffix TEXT NOT NULL,
-                    target TEXT NOT NULL DEFAULT '', object_key TEXT,
-                    backed_up_revision INTEGER NOT NULL DEFAULT -1,
-                    attempts INTEGER NOT NULL DEFAULT 0, next_try REAL NOT NULL DEFAULT 0,
-                    error TEXT, completed_at TEXT
-                );
-                CREATE INDEX IF NOT EXISTS events_by_payout
-                    ON events (payout_id, event_id DESC);
-            """)
-            setup(db)
-            db.execute("BEGIN IMMEDIATE")
-            for sample in load_cases().values():
-                model = Submission.model_validate(sample.model_dump(exclude={"id"}))
-                if not db.execute(
-                    "SELECT 1 FROM payouts WHERE payout_id=?", (model.payout_id,)
-                ).fetchone():
-                    self._insert(db, model, "sample")
+            self.initialize(db)
+
+    @staticmethod
+    def initialize(db, seed_day=None):
+        from books import setup
+
+        db.executescript("""
+            CREATE TABLE IF NOT EXISTS payouts (
+                payout_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                origin TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                bank_cents INTEGER NOT NULL,
+                finding TEXT NOT NULL,
+                state TEXT NOT NULL DEFAULT 'open'
+                  CHECK(state IN ('open','follow_up','reviewed')),
+                revision INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS events (
+                event_id INTEGER PRIMARY KEY,
+                payout_id TEXT NOT NULL REFERENCES payouts(payout_id),
+                at TEXT NOT NULL, action TEXT NOT NULL, note TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS archives (
+                payout_id TEXT PRIMARY KEY REFERENCES payouts(payout_id),
+                raw BLOB NOT NULL, suffix TEXT NOT NULL,
+                target TEXT NOT NULL DEFAULT '', object_key TEXT,
+                backed_up_revision INTEGER NOT NULL DEFAULT -1,
+                attempts INTEGER NOT NULL DEFAULT 0, next_try REAL NOT NULL DEFAULT 0,
+                error TEXT, completed_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS events_by_payout
+                ON events (payout_id, event_id DESC);
+        """)
+        setup(db, seed_day)
+        db.execute("BEGIN IMMEDIATE")
+        for sample in load_cases().values():
+            model = Submission.model_validate(sample.model_dump(exclude={"id"}))
+            if not db.execute(
+                "SELECT 1 FROM payouts WHERE payout_id=?", (model.payout_id,)
+            ).fetchone():
+                Store._insert(db, model, "sample")
+
+        # Every financial mutation advances the book revision. Payout reviews
+        # also change the eligible payment links without touching that revision.
+        db.execute("CREATE TABLE IF NOT EXISTS view_version(id INTEGER PRIMARY KEY, tag BLOB)")
+        db.execute("INSERT OR IGNORE INTO view_version VALUES(1,randomblob(16))")
+        for table in ("books", "payouts"):
+            for event in ("INSERT", "UPDATE", "DELETE"):
+                db.execute(f"""CREATE TRIGGER IF NOT EXISTS invalidate_{table}_{event}
+                  AFTER {event} ON {table} BEGIN
+                  UPDATE view_version SET tag=randomblob(16) WHERE id=1; END""")
+
+    def view_key(self):
+        with self.connection() as db:
+            return (
+                str(self.path.resolve()),
+                db.execute("SELECT tag FROM view_version WHERE id=1").fetchone()[0],
+            )
 
     @contextmanager
     def connection(self):

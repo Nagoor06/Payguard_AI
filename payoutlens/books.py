@@ -109,6 +109,10 @@ CREATE TABLE IF NOT EXISTS evidence(
     book TEXT NOT NULL, record TEXT NOT NULL, digest TEXT NOT NULL, image BLOB NOT NULL,
     PRIMARY KEY(book,record), UNIQUE(book,digest), FOREIGN KEY(book,record) REFERENCES records(book,id));
 CREATE INDEX IF NOT EXISTS payments_by_record ON payments(book,record);
+CREATE INDEX IF NOT EXISTS records_by_issue ON records(book,issued);
+CREATE INDEX IF NOT EXISTS payments_by_date ON payments(book,paid_on);
+CREATE INDEX IF NOT EXISTS payments_by_payout ON payments(book,payout) WHERE payout IS NOT NULL;
+CREATE INDEX IF NOT EXISTS duplicate_expense ON records(book,amount,issued) WHERE kind='expense';
 CREATE TABLE IF NOT EXISTS book_events (
     book TEXT NOT NULL REFERENCES books(book), revision INTEGER NOT NULL,
     stamp TEXT NOT NULL, record TEXT, description TEXT NOT NULL,
@@ -119,7 +123,7 @@ CREATE TABLE IF NOT EXISTS plans (
 """
 
 
-def setup(db):
+def setup(db, seed_day=None):
     # V3's unique payout constraint also blocked corrected historical receipts.
     # Rebuild once in a transaction so immutable history can reference a re-applied payout.
     db.execute("BEGIN IMMEDIATE")
@@ -142,7 +146,7 @@ def setup(db):
     if db.execute(
         "INSERT OR IGNORE INTO books VALUES('demo','Northstar Studio',1550000,1800000,0)"
     ).rowcount:
-        seed(db, today())
+        seed(db, seed_day or today())
     db.commit()
 
 

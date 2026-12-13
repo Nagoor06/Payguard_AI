@@ -4,6 +4,8 @@ import asyncio
 import json
 import logging
 import os
+import sqlite3
+import time
 from contextlib import asynccontextmanager, suppress
 from functools import lru_cache
 from pathlib import Path
@@ -23,6 +25,8 @@ import access
 import bank
 import book_api
 import cloud
+import guest
+import performance
 import quality
 import receipts
 import recurring
@@ -77,7 +81,7 @@ async def lifespan(app):
     if not access.demo():
         db()
     index("")
-    jobs = [asyncio.create_task(reminder_loop())]
+    jobs = [] if guest.shared() else [asyncio.create_task(reminder_loop())]
     if cloud.destination():
         jobs.append(asyncio.create_task(archive_loop()))
     try:
@@ -92,7 +96,7 @@ async def lifespan(app):
 app = FastAPI(
     lifespan=lifespan,
     title="PayoutLens",
-    version="5.0.0",
+    version="5.1.0",
     docs_url=None,
     redoc_url=None,
     description="Business-scoped USD cash planning, billing and payout investigations. JSON amounts are whole cents. "
@@ -103,16 +107,22 @@ app.add_middleware(
     allowed_hosts=["localhost", "127.0.0.1", "testserver"]
     + ([access.public_host()] if access.public_host() else []),
 )
-app.mount("/assets", StaticFiles(directory=WEB), name="assets")
+assets = performance.Assets(WEB)
+app.mount("/assets", assets, name="assets")
 app.mount("/swagger", StaticFiles(directory=ROOT / "vendor/swagger"), name="swagger")
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=64)
 def connect(path):
     return Store(path)
 
 
 def db():
+    workspace = guest.current.get()
+    if workspace is not None:
+        return workspace.store()
+    if access.demo():
+        raise guest.Unavailable
     return connect(access.file_for(access.current.get()))
 
 
@@ -124,8 +134,50 @@ app.include_router(book_api.routes(db))
 app.include_router(receipts.routes(db))
 
 
+def busy():
+    return JSONResponse(
+        {"detail": "Temporary session storage is unavailable. Please retry shortly."},
+        503,
+        headers={"Retry-After": "3", "Cache-Control": "no-store"},
+    )
+
+
+@app.exception_handler(sqlite3.OperationalError)
+async def storage_error(request, exc):
+    if getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL and access.demo():
+        return JSONResponse(
+            {"detail": "The practice book is full. Start a fresh demo."},
+            413,
+            headers={"Cache-Control": "no-store"},
+        )
+    if getattr(exc, "sqlite_errorcode", None) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        return JSONResponse(
+            {"detail": "This workspace is busy. Check the last change and retry."},
+            503,
+            headers={"Cache-Control": "no-store", "Retry-After": "2"},
+        )
+    raise exc
+
+
+@app.exception_handler(guest.Unavailable)
+async def unavailable(request, exc):
+    return busy()
+
+
 @app.middleware("http")
 async def scoped_request(request: Request, call_next):
+    started = time.perf_counter()
+    try:
+        result = await dispatch(request, call_next)
+    except guest.Unavailable:
+        return busy()
+    if request.url.path.startswith("/api/"):
+        result.headers["Server-Timing"] = f"app;dur={(time.perf_counter() - started) * 1000:.1f}"
+        result.headers["Cache-Control"] = "no-store"
+    return result
+
+
+async def dispatch(request: Request, call_next):
     path = request.url.path
     secure = access.public_host()
     host = request.headers.get("host", "").lower()
@@ -160,21 +212,45 @@ async def scoped_request(request: Request, call_next):
     request.state.person = person
     token = access.current.set(person["org"] if person else "home")
     username = access.actor.set(person["username"] if person else "local")
+    workspace = getattr(request.state, "workspace", None)
+    guest_token = guest.current.set(workspace)
     try:
         response = await call_next(request)
+        if (
+            workspace
+            and workspace.key
+            and workspace.book
+            and workspace.book.dirty
+            and 200 <= response.status_code < 300
+        ):
+            try:
+                await run_in_threadpool(workspace.commit)
+            except Conflict as exc:
+                return JSONResponse(
+                    {"detail": str(exc)}, 409, headers={"Cache-Control": "no-store"}
+                )
+            except HTTPException as exc:
+                return JSONResponse(
+                    {"detail": exc.detail}, exc.status_code, headers={"Cache-Control": "no-store"}
+                )
     finally:
+        guest.current.reset(guest_token)
         access.current.reset(token)
         access.actor.reset(username)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Cache-Control"] = "no-store"
+    if not path.startswith("/assets/") or "Cache-Control" not in response.headers:
+        response.headers["Cache-Control"] = "no-store"
     if request.url.path == "/":
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; "
             "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
         )
     return response
+
+
+app.add_middleware(performance.Admission)
 
 
 @app.exception_handler(Conflict)
@@ -199,7 +275,7 @@ async def validation_error(request, exc):
 
 @app.get("/", include_in_schema=False)
 def home():
-    return FileResponse(WEB / "index.html")
+    return Response(assets.page, media_type="text/html")
 
 
 @app.get("/docs", include_in_schema=False)
@@ -262,14 +338,18 @@ def trial(model, omitted):
 @app.get("/api/health", tags=["Workspace"])
 def health():
     """Check persistence and retrieval. Credentials never leave the server."""
-    with access.catalog() as conn:
-        conn.execute("SELECT 1").fetchone()
+    if guest.shared():
+        guest.execute("ping")
+    else:
+        with access.catalog() as conn:
+            conn.execute("SELECT 1").fetchone()
     return dict(
         status="ok",
         version=app.version,
         database="SQLite",
         vector=index("").backend,
         temporary=access.demo(),
+        demo_storage="redis" if guest.shared() else "local",
         tool_configured=bool(os.getenv("PAYOUT_TOOL_MODEL", "").strip()),
         chat_configured=bool(os.getenv("PAYOUT_CHAT_MODEL", "").strip()),
         embedding_configured=bool(os.getenv("PAYOUT_EMBED_MODEL", "").strip()),
@@ -410,8 +490,12 @@ def sync():
 
 
 if __name__ == "__main__":
+    workers = int(os.getenv("PAYOUT_WORKERS", "1")) if access.demo() else 1
+    if not 1 <= workers <= 8:
+        raise SystemExit("PAYOUT_WORKERS must be between 1 and 8.")
     uvicorn.run(
-        app,
+        "app:app" if workers > 1 else app,
+        workers=workers,
         host="0.0.0.0"
         if access.demo() and (access.public_host() or os.getenv("PAYOUT_CONTAINER") == "1")
         else "127.0.0.1",
@@ -421,5 +505,6 @@ if __name__ == "__main__":
             else os.getenv("PAYOUT_PORT", "8080")
         ),
         access_log=False,
-        limit_concurrency=32,
+        timeout_keep_alive=3,
+        backlog=1024,
     )

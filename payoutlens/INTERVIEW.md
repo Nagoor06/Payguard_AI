@@ -1,5 +1,11 @@
 # PayoutLens | A4A interview walkthrough
 
+## Performance follow-up
+
+I measured the dashboard, cash forecast and invoice risk API together. Rebuilding the same fictional ledger for each guest cost more than serving the underlying calculations. Guests now read a shared, immutable seed until their first change. The API checks the session, company, day, ledger version and scenario before reusing a result. I tested a payment race across two processes and verified the cash delta. Our public demo runs on one free instance. A second configuration uses Redis to share temporary guest changes across replicas.
+
+[Review the measurements, limits and reproduction commands](SCALING.md)
+
 ## Choose one walkthrough
 
 [Open the bank example](https://payoutlens-nagoor.onrender.com/#bank) · [Open the cash planner](https://payoutlens-nagoor.onrender.com/#planner?delay=7) · [API docs](https://payoutlens-nagoor.onrender.com/docs)

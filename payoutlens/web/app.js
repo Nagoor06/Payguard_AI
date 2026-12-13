@@ -56,6 +56,9 @@
     $("#toast").hidden = false;
     timer = setTimeout(() => ($("#toast").hidden = true), 3700);
   }
+  // One in-memory response per tab. The server reauthorizes and checks the
+  // financial revision before every reuse, including back/forward navigation.
+  let lastDashboard;
   async function api(path, method = "GET", data) {
     const opt = { method };
     if (data instanceof FormData) opt.body = data;
@@ -64,13 +67,22 @@
       opt.body = JSON.stringify(data);
     }
     if (window.account) opt.headers = { ...(opt.headers || {}), "X-PL-Company": account.org };
+    const key =
+      method === "GET" && path.includes("/dashboard?") && window.account
+        ? account.org + "|" + path
+        : null;
+    const cached = key && lastDashboard?.key === key ? lastDashboard : null;
+    if (cached) opt.headers["If-None-Match"] = cached.etag;
     const r = await fetch(path, opt);
+    if (r.status === 304 && cached) return cached.body;
     if (r.status === 401 && window.account) {
       location.replace("/");
       throw Error("Session expired.");
     }
     const body = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(body.detail || `Request failed (${r.status}).`);
+    const etag = r.headers.get("ETag");
+    if (key && etag && body.profile) lastDashboard = { key, etag, body };
     return body;
   }
   function listen(sel, event, fn) {
@@ -508,14 +520,13 @@
   });
   async function init() {
     await window.accessReady;
-    health = await api("/api/health");
-    await updateStorage();
-    await refreshList();
-
-    setInterval(
-      () => updateStorage().catch(() => ($("#storageText").textContent = "Disconnected")),
-      15000,
-    );
+    [health] = await Promise.all([api("/api/health"), updateStorage(), refreshList()]);
+    if (!account.temporary) {
+      setInterval(() => {
+        if (!document.hidden)
+          updateStorage().catch(() => ($("#storageText").textContent = "Disconnected"));
+      }, 15000);
+    }
   }
   const ready = init().catch(
     (err) =>

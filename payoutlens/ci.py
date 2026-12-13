@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
-def run(browser):
+def run(browser, replicas=False):
     root = Path(__file__).resolve().parent
     with TemporaryDirectory() as tmp:
         env = {
@@ -34,6 +34,10 @@ def run(browser):
         check("-m", "unittest", "discover", "-s", "tests")
         check("evaluate.py")
         check("check_mcp.py")
+        check("load_check.py", "--users", "12", "--rounds", "2", "--check")
+        check("load_check.py", "--mode", "write", "--users", "8", "--rounds", "2", "--check")
+        if replicas:
+            check("replica_check.py")
         if browser:
             for mode in ("0", "1"):
                 env["PAYOUT_DEMO_ONLY"] = mode
@@ -44,4 +48,10 @@ def run(browser):
 if __name__ == "__main__":
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--browser", action="store_true")
-    run(args.parse_args().browser)
+    args.add_argument(
+        "--replicas",
+        action="store_true",
+        help="start two temporary app servers and a disposable Redis instance",
+    )
+    parsed = args.parse_args()
+    run(parsed.browser, parsed.replicas)

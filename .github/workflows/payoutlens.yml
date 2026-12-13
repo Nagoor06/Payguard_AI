@@ -28,11 +28,11 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: "payoutlens/requirements*.txt"
-      - name: Install OCR and Chromium
+      - name: Install OCR, Redis and Chromium
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng redis-server
           python -m pip install -r requirements-test.txt playwright==1.66.0
           python -m playwright install --with-deps chromium
-      - name: Check API, reconciliation, forecasts, MCP and browser flows
-        run: python ci.py --browser
+      - name: Check finance, MCP, load, two replicas and browser flows
+        run: python ci.py --browser --replicas

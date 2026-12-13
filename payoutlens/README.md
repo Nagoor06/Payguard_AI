@@ -1,8 +1,8 @@
-# PayoutLens 5.0
+# PayoutLens 5.1
 
 PayoutLens helps a small business understand upcoming cash shortages, collect invoices, review spending and investigate duplicate sales across a processor payout, bank deposit and sales records. It includes a FastAPI backend, local SQLite database, browser UI, read-only MCP server, source retrieval, optional Ollama generation and private Amazon S3 backups. It is independent of Intuit and Stripe.
 
-**[Open the live demo](https://payoutlens-nagoor.onrender.com/)** · [API docs](https://payoutlens-nagoor.onrender.com/docs) · [Three-minute walkthrough](INTERVIEW.md) · [Research](RESEARCH.md) · [S3 recovery](infra/README.md)
+**[Open the live demo](https://payoutlens-nagoor.onrender.com/)** · [API docs](https://payoutlens-nagoor.onrender.com/docs) · [Three-minute walkthrough](INTERVIEW.md) · [Research](RESEARCH.md) · [S3 recovery](infra/README.md) · [Scaling and measured performance](SCALING.md)
 
 The temporary demo opens without a login. Each visitor gets a separate sample book. Use fictional data only. For the fastest walkthrough, [open the seven-day delay](https://payoutlens-nagoor.onrender.com/#planner?days=30&delay=7&collection=100&extra=0&extra_day=7) and choose **Compare early payment options**.
 
@@ -264,7 +264,7 @@ Choose **Payout review → New payout → Sandbox APIs**. Supply one paid automa
 
 Run `python ci.py` in the project environment with requirements-test.txt installed. It launches isolated unit and integration tests, six payout fixtures, eleven retrieval questions, sixteen forecast and clarification probes and all eight MCP tools. Install Playwright and Chromium, then run `python ci.py --browser` for full browser checks in local and temporary modes across seven pages. Tesseract with English language data is needed for the OCR checks.
 
-The Docker build must pass the backend checks before it can produce the release image. Test dependencies remain in a separate build stage. The free Render demo still uses a manually triggered deployment on the existing payoutlens-v4 branch.
+The Docker build must pass the backend checks and two isolated HTTP load checks before it can produce the release image. Run `python ci.py --browser --replicas` on Linux with Chromium, Playwright and a redis-server or valkey-server executable to include the multi-instance tests. Test dependencies remain in a separate build stage. The free Render demo still uses a manually triggered deployment on the existing payoutlens-v4 branch.
 
 ## Verify the project
 

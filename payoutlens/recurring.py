@@ -10,6 +10,7 @@ from pydantic import Field, model_validator
 
 import access
 import books
+import guest
 from database import Conflict, Missing, now
 from engine import Cents, Key, Strict
 
@@ -211,6 +212,22 @@ def resolve(store, book, rid, data):
 
 def inbox(store, book):
     with store.connection() as db:
+        # Shared guests have no background scan. Compute the seven-day window on
+        # read so guests who cross midnight see new reminders on any replica.
+        if guest.shared():
+            horizon = (books.today() + timedelta(days=7)).isoformat()
+            return [
+                dict(r)
+                for r in db.execute(
+                    """SELECT r.id, r.party, r.amount, n.created, r.next_due AS due,
+                (v.actor IS NULL) AS unread FROM bill_rules r
+                LEFT JOIN reminders n ON n.book=r.book AND n.rule_id=r.id AND n.due=r.next_due
+                LEFT JOIN reminder_reads v ON v.book=r.book AND v.rule_id=r.id
+                  AND v.due=r.next_due AND v.actor=?
+                WHERE r.book=? AND r.active=1 AND r.next_due<=? ORDER BY r.next_due,r.id""",
+                    (access.actor.get(), book, horizon),
+                )
+            ]
         return [
             dict(r)
             for r in db.execute(
@@ -241,6 +258,8 @@ def routes(store):
     @api.post("/notices/read")
     def mark_seen(book: books.Scope):
         with store().connection() as db:
+            if guest.shared():
+                seed_notices(db, books.today())
             db.execute(
                 """INSERT OR IGNORE INTO reminder_reads SELECT book,rule_id,due,? FROM reminders WHERE book=?""",
                 (access.actor.get(), book),

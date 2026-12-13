@@ -11,3 +11,4 @@ boto3==1.44.23
 
 argon2-cffi==25.1.0
 pillow==13.0.0
+redis==6.4.0

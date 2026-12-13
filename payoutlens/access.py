@@ -8,6 +8,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
@@ -16,6 +17,7 @@ from argon2.exceptions import VerificationError
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field, SecretStr
 
+import guest
 from database import default_file
 from engine import Strict
 
@@ -33,6 +35,8 @@ CREATE TABLE IF NOT EXISTS users (
  active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions (
  digest TEXT PRIMARY KEY, name TEXT NOT NULL, org TEXT NOT NULL, expiry INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS sessions_by_expiry ON sessions(expiry);
+CREATE INDEX IF NOT EXISTS sessions_by_org ON sessions(org,expiry);
 CREATE TABLE IF NOT EXISTS failures (stamp INTEGER NOT NULL);
 """
 
@@ -93,7 +97,11 @@ def setup():
         raise RuntimeError("This Render configuration is for temporary demonstrations only.")
     if public_host() and not demo():
         raise RuntimeError("Remote hosting requires the isolated demo profile.")
+    guest.prepare()
+    if guest.shared():
+        return
     with catalog() as db:
+        db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SCHEMA)
 
 
@@ -107,6 +115,8 @@ def companies():
 def active_ledgers():
     if not demo():
         return companies()
+    if guest.shared():
+        return []
     with catalog() as db:
         return [
             r[0]
@@ -121,6 +131,12 @@ def session_key(request):
 def identify(request):
     if not request.cookies.get(COOKIE):
         return None
+    if demo() and guest.shared():
+        workspace = guest.lookup(request, session_key(request))
+        if not workspace:
+            return None
+        request.state.workspace = workspace
+        return dict(username="Guest", org=workspace.org, role="demo", title="Private demo session")
     with catalog() as db:
         row = db.execute(
             """SELECT s.org,s.name,s.expiry,u.role,u.active,u.org AS allowed
@@ -130,6 +146,9 @@ def identify(request):
         if not row:
             return None
         if demo():
+            request.state.workspace = guest.Workspace(
+                request, row["org"], date.fromtimestamp(row["expiry"] - guest.TTL)
+            )
             return dict(username="Guest", org=row["org"], role="demo", title="Private demo session")
         if not row["active"] or row["role"] != "owner" and row["allowed"] != row["org"]:
             return None
@@ -140,6 +159,8 @@ def identify(request):
 
 def session_info(person):
     if not person:
+        if demo():
+            return {"authenticated": False, "setup": False, "temporary": True}
         with catalog() as db:
             first = not db.execute("SELECT 1 FROM users LIMIT 1").fetchone()
         return {"authenticated": False, "setup": first and not demo(), "temporary": demo()}
@@ -152,11 +173,14 @@ def session_info(person):
 
 def issue(db, response, name, org):
     raw = secrets.token_urlsafe(32)
-    life = 3600 if demo() else TTL
-    db.execute(
-        "INSERT INTO sessions VALUES (?,?,?,?)",
-        (hashlib.sha256(raw.encode()).hexdigest(), name, org, int(time.time()) + life),
-    )
+    life = guest.TTL if demo() else TTL
+    if db is None:
+        guest.enroll(raw, org)
+    else:
+        db.execute(
+            "INSERT INTO sessions VALUES (?,?,?,?)",
+            (hashlib.sha256(raw.encode()).hexdigest(), name, org, int(time.time()) + life),
+        )
     response.set_cookie(
         COOKIE,
         raw,
@@ -169,15 +193,16 @@ def issue(db, response, name, org):
 
 
 def cleanup(db):
+    cutoff = time.time()
     if demo():
-        for row in db.execute("SELECT org FROM sessions WHERE expiry<=?", (time.time(),)):
+        for row in db.execute("SELECT org FROM sessions WHERE expiry<=?", (cutoff,)):
             file = file_for(row[0])
             for suffix in ["", "-wal", "-shm"]:
                 try:
                     Path(str(file) + suffix).unlink(missing_ok=True)
                 except OSError:
                     pass
-    db.execute("DELETE FROM sessions WHERE expiry<=?", (time.time(),))
+    db.execute("DELETE FROM sessions WHERE expiry<=?", (cutoff,))
 
 
 def owner(request):
@@ -196,11 +221,14 @@ def temporary(request: Request, response: Response):
         raise HTTPException(404, "Temporary demo mode is off.")
     if request.state.person:
         return {"ok": True}
+    if guest.shared():
+        issue(None, response, "Guest", secrets.token_hex(12))
+        return {"ok": True}
     with catalog() as db:
         db.execute("BEGIN IMMEDIATE")
         cleanup(db)
-        if db.execute("SELECT count(*) FROM sessions").fetchone()[0] >= 100:
-            raise HTTPException(429, "The demo is busy. Please try again later.")
+        if db.execute("SELECT count(*) FROM sessions").fetchone()[0] >= guest.capacity():
+            raise guest.full()
         issue(db, response, "Guest", secrets.token_hex(12))
     return {"ok": True}
 
@@ -251,9 +279,13 @@ def login(data: Credentials, response: Response):
 
 @router.post("/logout")
 def logout(request: Request, response: Response):
-    with catalog() as db:
-        db.execute("UPDATE sessions SET expiry=0 WHERE digest=?", (session_key(request),))
-        cleanup(db)
+    if demo() and guest.shared():
+        guest.revoke(session_key(request))
+    else:
+        with catalog() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("UPDATE sessions SET expiry=0 WHERE digest=?", (session_key(request),))
+            cleanup(db)
     response.delete_cookie(COOKIE, path="/")
     return {"ok": True}
 

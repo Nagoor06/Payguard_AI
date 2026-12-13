@@ -7,7 +7,7 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import Field
 
 import advisor
@@ -19,6 +19,7 @@ import quality
 from books import Scenario, Scope
 from engine import Key, Strict, usd
 from guidance import explain
+from performance import views
 from transfers import safe_cell
 
 Period = Literal["7", "30", "90", "180"]
@@ -138,15 +139,20 @@ def routes(db):
         return {"reset": True}
 
     @router.get("/dashboard")
-    def dashboard(book: Scope, days: Period = "30"):
+    def dashboard(request: Request, book: Scope, days: Period = "30"):
         """Date ranges affect cash movements. Open balances are current."""
-        data = books.load(db(), book)
-        return {**data, "summary": books.summarize(data, int(days))}
+        return views.render(
+            request,
+            db(),
+            book,
+            ("dashboard", days),
+            lambda data: {**data, "summary": books.summarize(data, int(days))},
+        )
 
     @router.get("/collection-risk")
-    def risks(book: Scope):
+    def risks(request: Request, book: Scope):
         """Explainable local model. Scores at issue time do not change the cash forecast."""
-        return collection_risk.score(books.load(db(), book))
+        return views.render(request, db(), book, ("risk",), collection_risk.score)
 
     @router.put("/settings")
     def settings(book: Scope, data: books.Settings):
@@ -170,14 +176,17 @@ def routes(db):
         return {"created": books.reverse(db(), book, rid, data)}
 
     @router.post("/forecast")
-    def project(book: Scope, data: Scenario):
+    def project(request: Request, book: Scope, data: Scenario):
         """Compare daily closing balances, upcoming movements and minimum reserve."""
-        values = books.load(db(), book)
-        return {
-            "base": books.forecast(values, Scenario(days=data.days)),
-            "case": books.forecast(values, data),
-            "revision": values["profile"]["revision"],
-        }
+
+        def run(values):
+            return {
+                "base": books.forecast(values, Scenario(days=data.days)),
+                "case": books.forecast(values, data),
+                "revision": values["profile"]["revision"],
+            }
+
+        return views.render(request, db(), book, ("forecast", data.model_dump_json()), run)
 
     @router.post("/recovery")
     def recovery(book: Scope, data: advisor.Recovery):

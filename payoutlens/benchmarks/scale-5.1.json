@@ -1,0 +1,819 @@
+{
+  "measured_on": "2026-12-13",
+  "hardware": {
+    "platform": "Linux",
+    "logical_cpus_visible": 9,
+    "python": "3.12.16"
+  },
+  "baseline_commit": "0bcf2022d0e494c4cd20ef77192594c4e8edaa89",
+  "comparison": {
+    "base_read": [
+      {
+        "version": "5.0.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "read",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.139,
+            "good_rps": 115.3,
+            "p50_ms": 39.34,
+            "p95_ms": 98.4,
+            "p99_ms": 98.4,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 4.718,
+            "good_rps": 3.39,
+            "p50_ms": 4471.54,
+            "p95_ms": 4710.77,
+            "p99_ms": 4710.77,
+            "body_bytes": 4081504
+          },
+          "steady": {
+            "requests": 160,
+            "success": 160,
+            "failures": {},
+            "seconds": 29.089,
+            "good_rps": 5.5,
+            "p50_ms": 2865.51,
+            "p95_ms": 3209.69,
+            "p99_ms": 3363.5,
+            "body_bytes": 24680448
+          }
+        }
+      },
+      {
+        "version": "5.0.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "read",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.119,
+            "good_rps": 134.49,
+            "p50_ms": 32.12,
+            "p95_ms": 79.31,
+            "p99_ms": 79.31,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 4.78,
+            "good_rps": 3.35,
+            "p50_ms": 4518.59,
+            "p95_ms": 4773.82,
+            "p99_ms": 4773.82,
+            "body_bytes": 4081504
+          },
+          "steady": {
+            "requests": 160,
+            "success": 160,
+            "failures": {},
+            "seconds": 30.652,
+            "good_rps": 5.22,
+            "p50_ms": 3028.6,
+            "p95_ms": 3393.38,
+            "p99_ms": 3621.52,
+            "body_bytes": 24680448
+          }
+        }
+      },
+      {
+        "version": "5.0.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "read",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.1,
+            "good_rps": 159.63,
+            "p50_ms": 48.05,
+            "p95_ms": 84.19,
+            "p99_ms": 84.19,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 4.624,
+            "good_rps": 3.46,
+            "p50_ms": 4403.0,
+            "p95_ms": 4615.84,
+            "p99_ms": 4615.84,
+            "body_bytes": 4081504
+          },
+          "steady": {
+            "requests": 160,
+            "success": 160,
+            "failures": {},
+            "seconds": 27.668,
+            "good_rps": 5.78,
+            "p50_ms": 2746.22,
+            "p95_ms": 2997.35,
+            "p99_ms": 3206.64,
+            "body_bytes": 24680448
+          }
+        }
+      }
+    ],
+    "after_read": [
+      {
+        "version": "5.1.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "read",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.112,
+            "good_rps": 143.36,
+            "p50_ms": 34.95,
+            "p95_ms": 92.19,
+            "p99_ms": 92.19,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.101,
+            "good_rps": 158.73,
+            "p50_ms": 73.04,
+            "p95_ms": 91.81,
+            "p99_ms": 91.81,
+            "body_bytes": 463168
+          },
+          "steady": {
+            "requests": 160,
+            "success": 160,
+            "failures": {},
+            "seconds": 0.675,
+            "good_rps": 237.06,
+            "p50_ms": 58.48,
+            "p95_ms": 103.04,
+            "p99_ms": 133.05,
+            "body_bytes": 2832768
+          }
+        }
+      },
+      {
+        "version": "5.1.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "read",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.119,
+            "good_rps": 134.48,
+            "p50_ms": 47.12,
+            "p95_ms": 76.66,
+            "p99_ms": 76.66,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.102,
+            "good_rps": 156.78,
+            "p50_ms": 74.48,
+            "p95_ms": 92.67,
+            "p99_ms": 92.67,
+            "body_bytes": 463168
+          },
+          "steady": {
+            "requests": 160,
+            "success": 160,
+            "failures": {},
+            "seconds": 0.77,
+            "good_rps": 207.71,
+            "p50_ms": 64.02,
+            "p95_ms": 140.56,
+            "p99_ms": 160.14,
+            "body_bytes": 2832768
+          }
+        }
+      },
+      {
+        "version": "5.1.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "read",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.165,
+            "good_rps": 96.97,
+            "p50_ms": 52.68,
+            "p95_ms": 99.34,
+            "p99_ms": 99.34,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.137,
+            "good_rps": 117.16,
+            "p50_ms": 80.79,
+            "p95_ms": 123.03,
+            "p99_ms": 123.03,
+            "body_bytes": 463168
+          },
+          "steady": {
+            "requests": 160,
+            "success": 160,
+            "failures": {},
+            "seconds": 0.671,
+            "good_rps": 238.29,
+            "p50_ms": 55.09,
+            "p95_ms": 102.65,
+            "p99_ms": 120.06,
+            "body_bytes": 2832768
+          }
+        }
+      }
+    ],
+    "base_write": [
+      {
+        "version": "5.0.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "write",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.127,
+            "good_rps": 125.82,
+            "p50_ms": 35.93,
+            "p95_ms": 83.54,
+            "p99_ms": 83.54,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 5.116,
+            "good_rps": 3.13,
+            "p50_ms": 4757.94,
+            "p95_ms": 5108.34,
+            "p99_ms": 5108.34,
+            "body_bytes": 4081504
+          },
+          "steady": {
+            "requests": 64,
+            "success": 64,
+            "failures": {},
+            "seconds": 6.803,
+            "good_rps": 9.41,
+            "p50_ms": 462.15,
+            "p95_ms": 3393.45,
+            "p99_ms": 3505.32,
+            "body_bytes": 8191572
+          }
+        }
+      },
+      {
+        "version": "5.0.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "write",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.111,
+            "good_rps": 143.91,
+            "p50_ms": 44.89,
+            "p95_ms": 87.91,
+            "p99_ms": 87.91,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 5.116,
+            "good_rps": 3.13,
+            "p50_ms": 4758.89,
+            "p95_ms": 5112.09,
+            "p99_ms": 5112.09,
+            "body_bytes": 4081504
+          },
+          "steady": {
+            "requests": 64,
+            "success": 64,
+            "failures": {},
+            "seconds": 6.242,
+            "good_rps": 10.25,
+            "p50_ms": 327.04,
+            "p95_ms": 3173.08,
+            "p99_ms": 3328.23,
+            "body_bytes": 8191572
+          }
+        }
+      },
+      {
+        "version": "5.0.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "write",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.098,
+            "good_rps": 163.32,
+            "p50_ms": 34.78,
+            "p95_ms": 71.19,
+            "p99_ms": 71.19,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 4.745,
+            "good_rps": 3.37,
+            "p50_ms": 4457.4,
+            "p95_ms": 4743.32,
+            "p99_ms": 4743.32,
+            "body_bytes": 4081504
+          },
+          "steady": {
+            "requests": 64,
+            "success": 64,
+            "failures": {},
+            "seconds": 6.052,
+            "good_rps": 10.57,
+            "p50_ms": 353.93,
+            "p95_ms": 2953.82,
+            "p99_ms": 3053.36,
+            "body_bytes": 8191572
+          }
+        }
+      }
+    ],
+    "after_write": [
+      {
+        "version": "5.1.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "write",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.11,
+            "good_rps": 145.4,
+            "p50_ms": 41.21,
+            "p95_ms": 73.44,
+            "p99_ms": 73.44,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.1,
+            "good_rps": 160.18,
+            "p50_ms": 68.25,
+            "p95_ms": 91.08,
+            "p99_ms": 91.08,
+            "body_bytes": 463168
+          },
+          "steady": {
+            "requests": 64,
+            "success": 64,
+            "failures": {},
+            "seconds": 0.807,
+            "good_rps": 79.34,
+            "p50_ms": 115.24,
+            "p95_ms": 434.93,
+            "p99_ms": 539.91,
+            "body_bytes": 936681
+          }
+        }
+      },
+      {
+        "version": "5.1.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "write",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.128,
+            "good_rps": 124.92,
+            "p50_ms": 55.67,
+            "p95_ms": 84.18,
+            "p99_ms": 84.18,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.127,
+            "good_rps": 125.6,
+            "p50_ms": 92.36,
+            "p95_ms": 119.22,
+            "p99_ms": 119.22,
+            "body_bytes": 463168
+          },
+          "steady": {
+            "requests": 64,
+            "success": 64,
+            "failures": {},
+            "seconds": 0.897,
+            "good_rps": 71.31,
+            "p50_ms": 121.76,
+            "p95_ms": 433.87,
+            "p99_ms": 528.26,
+            "body_bytes": 936656
+          }
+        }
+      },
+      {
+        "version": "5.1.0",
+        "users": 16,
+        "workers": 1,
+        "mode": "write",
+        "rounds": 2,
+        "results": {
+          "enrollment": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.098,
+            "good_rps": 162.44,
+            "p50_ms": 30.0,
+            "p95_ms": 62.17,
+            "p99_ms": 62.17,
+            "body_bytes": 176
+          },
+          "first_dashboard": {
+            "requests": 16,
+            "success": 16,
+            "failures": {},
+            "seconds": 0.097,
+            "good_rps": 165.36,
+            "p50_ms": 67.23,
+            "p95_ms": 86.37,
+            "p99_ms": 86.37,
+            "body_bytes": 463168
+          },
+          "steady": {
+            "requests": 64,
+            "success": 64,
+            "failures": {},
+            "seconds": 0.83,
+            "good_rps": 77.07,
+            "p50_ms": 97.81,
+            "p95_ms": 396.37,
+            "p99_ms": 498.73,
+            "body_bytes": 936640
+          }
+        }
+      }
+    ]
+  },
+  "ramp": [
+    {
+      "version": "5.1.0",
+      "users": 48,
+      "workers": 1,
+      "mode": "read",
+      "rounds": 2,
+      "results": {
+        "enrollment": {
+          "requests": 48,
+          "success": 48,
+          "failures": {},
+          "seconds": 0.327,
+          "good_rps": 146.83,
+          "p50_ms": 34.68,
+          "p95_ms": 74.86,
+          "p99_ms": 85.77,
+          "body_bytes": 528
+        },
+        "first_dashboard": {
+          "requests": 48,
+          "success": 48,
+          "failures": {},
+          "seconds": 0.269,
+          "good_rps": 178.62,
+          "p50_ms": 175.34,
+          "p95_ms": 238.25,
+          "p99_ms": 245.27,
+          "body_bytes": 1389504
+        },
+        "steady": {
+          "requests": 480,
+          "success": 480,
+          "failures": {},
+          "seconds": 1.744,
+          "good_rps": 275.25,
+          "p50_ms": 175.52,
+          "p95_ms": 226.1,
+          "p99_ms": 240.38,
+          "body_bytes": 8498304
+        }
+      }
+    },
+    {
+      "version": "5.1.0",
+      "users": 128,
+      "workers": 1,
+      "mode": "read",
+      "rounds": 2,
+      "results": {
+        "enrollment": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 0.95,
+          "good_rps": 134.73,
+          "p50_ms": 35.66,
+          "p95_ms": 104.09,
+          "p99_ms": 130.0,
+          "body_bytes": 1408
+        },
+        "first_dashboard": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 0.656,
+          "good_rps": 195.15,
+          "p50_ms": 431.26,
+          "p95_ms": 580.49,
+          "p99_ms": 590.61,
+          "body_bytes": 3705344
+        },
+        "steady": {
+          "requests": 1280,
+          "success": 1280,
+          "failures": {},
+          "seconds": 4.59,
+          "good_rps": 278.86,
+          "p50_ms": 426.34,
+          "p95_ms": 650.78,
+          "p99_ms": 690.55,
+          "body_bytes": 22662144
+        }
+      }
+    },
+    {
+      "version": "5.1.0",
+      "users": 256,
+      "workers": 1,
+      "mode": "read",
+      "rounds": 2,
+      "results": {
+        "enrollment": {
+          "requests": 256,
+          "success": 256,
+          "failures": {},
+          "seconds": 1.768,
+          "good_rps": 144.78,
+          "p50_ms": 35.9,
+          "p95_ms": 107.58,
+          "p99_ms": 126.06,
+          "body_bytes": 2816
+        },
+        "first_dashboard": {
+          "requests": 256,
+          "success": 256,
+          "failures": {},
+          "seconds": 1.286,
+          "good_rps": 199.1,
+          "p50_ms": 751.47,
+          "p95_ms": 1128.59,
+          "p99_ms": 1159.03,
+          "body_bytes": 7410688
+        },
+        "steady": {
+          "requests": 2560,
+          "success": 2560,
+          "failures": {},
+          "seconds": 9.556,
+          "good_rps": 267.9,
+          "p50_ms": 925.45,
+          "p95_ms": 1301.94,
+          "p99_ms": 1349.07,
+          "body_bytes": 45324288
+        }
+      }
+    }
+  ],
+  "baseline_overload": {
+    "version": "5.0.0",
+    "users": 48,
+    "workers": 1,
+    "mode": "read",
+    "rounds": 1,
+    "results": {
+      "enrollment": {
+        "requests": 48,
+        "success": 24,
+        "failures": {
+          "503": 24
+        },
+        "seconds": 0.221,
+        "good_rps": 108.77,
+        "p50_ms": 37.67,
+        "p95_ms": 68.59,
+        "p99_ms": 80.76,
+        "body_bytes": 264
+      },
+      "first_dashboard": {
+        "requests": 24,
+        "success": 24,
+        "failures": {},
+        "seconds": 7.809,
+        "good_rps": 3.07,
+        "p50_ms": 7445.77,
+        "p95_ms": 7796.95,
+        "p99_ms": 7799.73,
+        "body_bytes": 6122256
+      },
+      "steady": {
+        "requests": 120,
+        "success": 120,
+        "failures": {},
+        "seconds": 22.351,
+        "good_rps": 5.37,
+        "p50_ms": 4403.77,
+        "p95_ms": 4870.68,
+        "p99_ms": 5024.15,
+        "body_bytes": 18510336
+      }
+    }
+  },
+  "longer": {
+    "version": "5.1.0",
+    "users": 64,
+    "workers": 1,
+    "mode": "read",
+    "rounds": 60,
+    "results": {
+      "enrollment": {
+        "requests": 64,
+        "success": 64,
+        "failures": {},
+        "seconds": 0.496,
+        "good_rps": 129.08,
+        "p50_ms": 42.6,
+        "p95_ms": 105.14,
+        "p99_ms": 135.21,
+        "body_bytes": 704
+      },
+      "first_dashboard": {
+        "requests": 64,
+        "success": 64,
+        "failures": {},
+        "seconds": 0.332,
+        "good_rps": 193.0,
+        "p50_ms": 207.48,
+        "p95_ms": 292.95,
+        "p99_ms": 299.43,
+        "body_bytes": 1852672
+      },
+      "steady": {
+        "requests": 19200,
+        "success": 19200,
+        "failures": {},
+        "seconds": 74.059,
+        "good_rps": 259.25,
+        "p50_ms": 251.1,
+        "p95_ms": 351.47,
+        "p99_ms": 406.82,
+        "body_bytes": 339932160
+      }
+    }
+  },
+  "two_replicas": [
+    {
+      "replicas": 2,
+      "users": 32,
+      "mode": "read",
+      "results": {
+        "enrollment": {
+          "requests": 32,
+          "success": 32,
+          "failures": {},
+          "seconds": 0.134,
+          "good_rps": 237.93,
+          "p50_ms": 28.09,
+          "p95_ms": 39.13,
+          "p99_ms": 77.42,
+          "body_bytes": 352
+        },
+        "first_dashboard": {
+          "requests": 32,
+          "success": 32,
+          "failures": {},
+          "seconds": 0.238,
+          "good_rps": 134.7,
+          "p50_ms": 173.53,
+          "p95_ms": 218.3,
+          "p99_ms": 218.71,
+          "body_bytes": 926336
+        },
+        "steady": {
+          "requests": 320,
+          "success": 320,
+          "failures": {},
+          "seconds": 1.452,
+          "good_rps": 220.43,
+          "p50_ms": 124.09,
+          "p95_ms": 230.55,
+          "p99_ms": 277.27,
+          "body_bytes": 5665536
+        }
+      }
+    },
+    {
+      "replicas": 2,
+      "users": 32,
+      "mode": "write",
+      "results": {
+        "enrollment": {
+          "requests": 32,
+          "success": 32,
+          "failures": {},
+          "seconds": 0.077,
+          "good_rps": 413.14,
+          "p50_ms": 22.28,
+          "p95_ms": 29.34,
+          "p99_ms": 30.57,
+          "body_bytes": 352
+        },
+        "first_dashboard": {
+          "requests": 32,
+          "success": 32,
+          "failures": {},
+          "seconds": 0.218,
+          "good_rps": 146.98,
+          "p50_ms": 168.01,
+          "p95_ms": 198.89,
+          "p99_ms": 200.96,
+          "body_bytes": 926336
+        },
+        "steady": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 0.956,
+          "good_rps": 133.83,
+          "p50_ms": 122.39,
+          "p95_ms": 503.75,
+          "p99_ms": 612.53,
+          "body_bytes": 1873426
+        }
+      }
+    }
+  ]
+}
