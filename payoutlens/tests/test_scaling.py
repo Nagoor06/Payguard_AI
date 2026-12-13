@@ -3,6 +3,7 @@
 import asyncio
 import os
 import re
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
@@ -11,6 +12,7 @@ from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import patch
 
 import httpx
+from fastapi import HTTPException, Response
 from fastapi.testclient import TestClient
 
 import access
@@ -56,10 +58,12 @@ class Traffic(TestCase):
         headers = {"If-None-Match": first.headers["etag"]}
         self.assertEqual(self.client.get(url, headers=headers).status_code, 304)
         self.assertNotIn(
-            "immutable", self.client.get("/assets/desk.js?v=old").headers["cache-control"]
+            "immutable",
+            self.client.get("/assets/desk.js?v=old").headers["cache-control"],
         )
         self.assertEqual(
-            self.client.get(url, headers={"Accept-Encoding": "gzip;q=0"}).content, first.content
+            self.client.get(url, headers={"Accept-Encoding": "gzip;q=0"}).content,
+            first.content,
         )
 
     def test_late_validation_precedes_reusing_any_payload(self):
@@ -78,10 +82,12 @@ class Traffic(TestCase):
             self.client.get(ROOT + "dashboard?days=555", headers=again).status_code, 422
         )
         self.assertEqual(
-            self.client.get(DASH, headers=again | {"X-PL-Company": "home"}).status_code, 409
+            self.client.get(DASH, headers=again | {"X-PL-Company": "home"}).status_code,
+            409,
         )
         self.assertEqual(
-            self.client.get("/api/books/business/dashboard", headers=again).status_code, 403
+            self.client.get("/api/books/business/dashboard", headers=again).status_code,
+            403,
         )
         self.client.post("/api/access/logout").raise_for_status()
         self.assertEqual(self.client.get(DASH, headers=again).status_code, 401)
@@ -133,7 +139,8 @@ class Traffic(TestCase):
         ).raise_for_status()
         before = self.client.get(DASH)
         self.client.patch(
-            "/api/payouts/po_605/review", json=dict(state="reviewed", note="verified", revision=0)
+            "/api/payouts/po_605/review",
+            json=dict(state="reviewed", note="verified", revision=0),
         ).raise_for_status()
         after = self.client.get(DASH, headers={"If-None-Match": before.headers["etag"]})
         invoice = next(r for r in after.json()["records"] if r["id"] == "INV-41")
@@ -152,7 +159,8 @@ class Traffic(TestCase):
 
         self.assertEqual(forecast(), 1808250)
         self.client.post(
-            pay + "reverse", json=dict(token="A", key="R", reason="Correction", revision=2)
+            pay + "reverse",
+            json=dict(token="A", key="R", reason="Correction", revision=2),
         ).raise_for_status()
         self.assertEqual(self.client.get(DASH).json()["cash"], 2846250)
         self.assertEqual(forecast(), 1608250)
@@ -236,3 +244,124 @@ class Overload(IsolatedAsyncioTestCase):
             release.set()
             self.assertEqual((await active).status_code, 200)
             self.assertEqual((await c.get(DASH)).status_code, 200)
+
+    async def test_one_guest_cannot_monopolize_assistant_or_leak_slots_on_cancel(self):
+        entered, release = asyncio.Event(), asyncio.Event()
+
+        async def endpoint(scope, receive, send):
+            if not entered.is_set():
+                entered.set()
+                await release.wait()
+            await Response("ok", headers={"Server-Timing": "app;dur=3"})(scope, receive, send)
+
+        gate = Admission(endpoint, slots=4)
+        a, b = {"cookie": "pl_session=one"}, {"cookie": "pl_session=two"}
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=gate),
+            base_url="http://testserver",
+            timeout=1,
+        ) as c:
+            first = asyncio.create_task(c.post(ROOT + "ask", headers=a))
+            try:
+                await asyncio.wait_for(entered.wait(), 1)
+                busy = await c.post(ROOT + "recovery", headers=a)
+                self.assertEqual(busy.status_code, 429)
+                self.assertEqual(busy.headers["retry-after"], "1")
+                other = await asyncio.wait_for(c.post(ROOT + "ask", headers=b), 1)
+                self.assertEqual(other.status_code, 200)
+                self.assertEqual((await c.get(DASH, headers=a)).status_code, 200)
+                for result in (busy, other):
+                    self.assertRegex(result.headers["x-request-id"], r"^[a-f0-9]{16}$")
+                    self.assertIn("queue;dur=", result.headers["server-timing"])
+                self.assertIn("app;dur=3", other.headers["server-timing"])
+                self.assertNotEqual(busy.headers["x-request-id"], other.headers["x-request-id"])
+            finally:
+                first.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await first
+            self.assertEqual((await c.post(ROOT + "ask", headers=a)).status_code, 200)
+            self.assertFalse(gate.local.clients)
+            self.assertFalse(gate.local.computing)
+            self.assertEqual(gate.local.count, 0)
+
+    async def test_signin_burst_leaves_space_for_an_existing_guest(self):
+        entered, release = asyncio.Event(), asyncio.Event()
+
+        async def endpoint(scope, receive, send):
+            if scope["path"] == "/api/access/demo":
+                entered.set()
+                await release.wait()
+            await Response("ok")(scope, receive, send)
+
+        gate = Admission(endpoint, slots=2, waiting=2)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=gate), base_url="http://testserver"
+        ) as c:
+            jobs = [asyncio.create_task(c.post("/api/access/demo")) for _ in range(2)]
+            try:
+                await asyncio.wait_for(entered.wait(), 1)
+                self.assertEqual((await asyncio.wait_for(c.get(DASH), 1)).status_code, 200)
+                self.assertEqual((await c.post("/api/access/demo")).status_code, 503)
+            finally:
+                release.set()
+                for res in await asyncio.gather(*jobs):
+                    self.assertEqual(res.status_code, 200)
+            self.assertEqual((await c.post("/api/access/demo")).status_code, 200)
+
+
+class GuestBatch(IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        folder = self.enterContext(TemporaryDirectory())
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                PAYOUT_DEMO_ONLY="1",
+                PAYOUT_DB=str(Path(folder) / "batch.db"),
+                PAYOUT_DEMO_REDIS_URL="",
+                PAYOUT_DEMO_SESSIONS="3",
+            )
+        )
+        access.setup()
+        self.reader = access.DemoCatalog()
+        self.addAsyncCleanup(self.reader.close)
+
+    async def test_batch_capacity_and_expiry(self):
+        responses = [Response() for _ in range(5)]
+        results = await asyncio.gather(
+            *(self.reader.enroll(r) for r in responses), return_exceptions=True
+        )
+        self.assertEqual(sum(r is None for r in results), 3)
+        self.assertEqual(
+            sum(isinstance(r, HTTPException) and r.status_code == 429 for r in results),
+            2,
+        )
+        for result, response in zip(results, responses):
+            self.assertEqual("set-cookie" in response.headers, result is None)
+        with access.catalog() as db:
+            rows = list(db.execute("SELECT digest, org FROM sessions"))
+            self.assertEqual(len({row["org"] for row in rows}), 3)
+            digest = rows[0]["digest"]
+            self.assertEqual(self.reader.lookup(digest)[0], rows[0]["org"])
+            db.execute("UPDATE sessions SET expiry=0 WHERE digest=?", (digest,))
+        self.assertIsNone(self.reader.lookup(digest))
+        await self.reader.enroll(Response())
+
+    async def test_failed_registration_never_issues_cookie_and_can_recover(self):
+        for error in (sqlite3.OperationalError("disk"), OSError("disk")):
+            responses = [Response() for _ in range(2)]
+            with (
+                self.assertLogs("access", level="WARNING"),
+                patch.object(self.reader, "register", side_effect=error),
+            ):
+                results = await asyncio.wait_for(
+                    asyncio.gather(
+                        *(self.reader.enroll(r) for r in responses),
+                        return_exceptions=True,
+                    ),
+                    2,
+                )
+            self.assertTrue(all(isinstance(e, guest.Unavailable) for e in results))
+            self.assertFalse(any("set-cookie" in r.headers for r in responses))
+        response = Response()
+        await self.reader.enroll(response)
+        self.assertIn("set-cookie", response.headers)

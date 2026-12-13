@@ -1114,6 +1114,9 @@
   }
   async function command(cmd, id, btn) {
     switch (cmd) {
+      case "performance":
+        document.body.classList.remove("menuOpen");
+        return PLTraffic.open(showPanel, api);
       case "menu":
         document.body.classList.toggle("menuOpen");
         break;
@@ -1453,7 +1456,12 @@
   setInterval(updateReminders, 60000);
   document.addEventListener("visibilitychange", updateReminders);
   start().catch((err) => {
-    stage.textContent = "Unable to load the workspace. " + err.message;
+    stage.textContent = "Unable to load the workspace. " + err.message + " ";
+    const retry = document.createElement("button");
+    retry.className = "secondary";
+    retry.textContent = "Try again";
+    retry.onclick = () => location.reload();
+    stage.appendChild(retry);
   });
   async function riskPanel() {
     showPanel(

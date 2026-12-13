@@ -94,7 +94,7 @@ def describe(samples, elapsed):
     )
 
 
-async def exercise(url, users, rounds, mode):
+async def exercise(url, users, rounds, mode, burst=False):
     nodes = [url] if isinstance(url, str) else url
     turn = list(range(users))
     clients = [
@@ -166,14 +166,23 @@ async def exercise(url, users, rounds, mode):
             results = await asyncio.gather(*(visitor(i) for i in who))
             return describe([s for group in results for s in group], time.perf_counter() - started)
 
-        # Pre-enroll in modest batches to measure authenticated traffic independently of sign-up.
+        # A simultaneous burst tests initial guest creation independently of the read loop.
+        batch = users if burst else 12
         enrolled = []
         start = time.perf_counter()
-        for n in range(0, users, 12):
+        for n in range(0, users, batch):
             enrolled.extend(
-                await asyncio.gather(*(send(i, "session") for i in range(n, min(users, n + 12))))
+                await asyncio.gather(*(send(i, "session") for i in range(n, min(users, n + batch))))
             )
-        result = {"enrollment": describe(enrolled, time.perf_counter() - start)}
+        elapsed = time.perf_counter() - start
+        seen = set()
+        for i, (status, latency, size) in enumerate(enrolled):
+            if status == "ok":
+                cookie = clients[i].cookies.get("pl_session")
+                if cookie in seen:
+                    enrolled[i] = ("duplicate_session", latency, size)
+                seen.add(cookie)
+        result = {"enrollment": describe(enrolled, elapsed)}
         active = [i for i, row in enumerate(enrolled) if row[0] == "ok"]
         if active:
             result["first_dashboard"] = await phase(["dashboard"], 1, active)
@@ -192,6 +201,7 @@ def main():
     parser.add_argument("--users", type=int, default=16)
     parser.add_argument("--rounds", type=int, default=2)
     parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--burst", action="store_true", help="request all guest sessions at once")
     parser.add_argument("--mode", choices=["read", "write"], default="read")
     parser.add_argument(
         "--check", action="store_true", help="enforce generous CI latency and size budgets"
@@ -201,13 +211,14 @@ def main():
         parser.error("use 1-512 clients, 1-100 rounds and 1-4 workers")
     with tempfile.TemporaryDirectory() as tmp:
         with service(ROOT, Path(tmp), args.workers) as (url, version):
-            result = asyncio.run(exercise(url, args.users, args.rounds, args.mode))
+            result = asyncio.run(exercise(url, args.users, args.rounds, args.mode, args.burst))
     report = dict(
         version=version,
         users=args.users,
         workers=args.workers,
         mode=args.mode,
         rounds=args.rounds,
+        burst=args.burst,
         results=result,
     )
     print(json.dumps(report, indent=2))
@@ -215,6 +226,8 @@ def main():
         raise SystemExit("Request failure or incorrect financial result")
     if args.check:
         steady = result["steady"]
+        if args.burst and result["enrollment"]["p95_ms"] > 3000:
+            raise SystemExit("Guest enrollment exceeded the 3 second burst budget")
         if result["first_dashboard"]["body_bytes"] > 65536 * args.users:
             raise SystemExit("Dashboard transfer exceeded 64 KiB per guest")
         if steady["p95_ms"] > 2000 or steady["good_rps"] < 8:

@@ -73,7 +73,7 @@
         : null;
     const cached = key && lastDashboard?.key === key ? lastDashboard : null;
     if (cached) opt.headers["If-None-Match"] = cached.etag;
-    const r = await fetch(path, opt);
+    const r = await PLTraffic.request(path, opt);
     if (r.status === 304 && cached) return cached.body;
     if (r.status === 401 && window.account) {
       location.replace("/");
@@ -528,11 +528,8 @@
       }, 15000);
     }
   }
-  const ready = init().catch(
-    (err) =>
-      ($("#main").innerHTML =
-        `<div class="error">${esc(err.message)}. Check that the Python server is running and reload the page.</div>`),
-  );
+  // The workspace renders the startup error and the retry action together.
+  const ready = init();
 
   window.PL = {
     api,

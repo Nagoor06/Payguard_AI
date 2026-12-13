@@ -1,4 +1,4 @@
-PAYOUTLENS 5.1  |  Small-business cash planning and payout review
+PAYOUTLENS 5.2  |  Small-business cash planning and payout review
 
 Start the application
 

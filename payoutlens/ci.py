@@ -34,7 +34,7 @@ def run(browser, replicas=False):
         check("-m", "unittest", "discover", "-s", "tests")
         check("evaluate.py")
         check("check_mcp.py")
-        check("load_check.py", "--users", "12", "--rounds", "2", "--check")
+        check("load_check.py", "--users", "24", "--rounds", "2", "--burst", "--check")
         check("load_check.py", "--mode", "write", "--users", "8", "--rounds", "2", "--check")
         if replicas:
             check("replica_check.py")

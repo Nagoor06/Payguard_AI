@@ -1,4 +1,4 @@
-# PayoutLens 5.1
+# PayoutLens 5.2
 
 PayoutLens helps a small business understand upcoming cash shortages, collect invoices, review spending and investigate duplicate sales across a processor payout, bank deposit and sales records. It includes a FastAPI backend, local SQLite database, browser UI, read-only MCP server, source retrieval, optional Ollama generation and private Amazon S3 backups. It is independent of Intuit and Stripe.
 
@@ -7,6 +7,10 @@ PayoutLens helps a small business understand upcoming cash shortages, collect in
 The temporary demo opens without a login. Each visitor gets a separate sample book. Use fictional data only. For the fastest walkthrough, [open the seven-day delay](https://payoutlens-nagoor.onrender.com/#planner?days=30&delay=7&collection=100&extra=0&extra_day=7) and choose **Compare early payment options**.
 
 A studio has $28,462.50 in the bank. Payroll is six days away. A one-week delay in collections would take cash $1,917.50 below its reserve. Which customer could help close the gap, and how much would have to arrive today?
+
+### See how the API responds
+
+Open **Performance → Check API**. Then visit Cash planner and return to Overview. Expand a recent request in Performance to see how long it waited for a worker and how long the app took. The chart uses this tab’s last 40 API calls. A 304 means the browser reused a validated dashboard. [Compare the 128-guest sign-in bursts](SCALING.md).
 
 ### Try bank matching in 90 seconds
 

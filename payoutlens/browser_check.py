@@ -74,13 +74,62 @@ def verify(browser, url):
     def go(path):
         click(f'#destinations a[href="#{path}"]')
 
-    page.goto(url)
-    if os.environ.get("PAYOUT_DEMO_ONLY") != "1":
+    attempts = []
+
+    def busy(route):
+        attempts.append(route.request.method)
+        route.fulfill(status=503, headers={"Retry-After": "1"}, json={"detail": "Busy"})
+
+    if os.environ.get("PAYOUT_DEMO_ONLY") == "1":
+        page.route("**/api/access/demo", busy)
+        page.goto(url)
+        see(".gateRecover", "Workspace unavailable")
+        assert attempts == ["POST"], attempts
+        page.unroute("**/api/access/demo")
+        attempts.clear()
+        page.route("**/api/health", busy)
+        click(".gateRecover button")
+        see("#stage", "Unable to load the workspace")
+        assert attempts == ["GET", "GET"], attempts
+        page.unroute("**/api/health")
+        attempts.clear()
+        click("#stage button")
+    else:
+        page.goto(url)
         page.fill("#accessForm [name=username]", "demo_owner")
         page.fill("#accessForm [name=password]", "local-test-only-04")
         page.fill("#accessForm [name=confirm]", "local-test-only-04")
         click("#accessForm button")
     see(".stats", "$28,462.50")
+    # Simulate a busy server. Read requests may retry once, payment submissions never do.
+    def one_failure(route):
+        if attempts:
+            attempts.append(route.request.method)
+            route.continue_()
+        else:
+            busy(route)
+
+    page.route("**/api/health", one_failure)
+    click("#performanceButton")
+    see("#perfResults", "Time to response headers")
+    click("#perfPing")
+    see("#perfMessage", "API 5.")
+    assert attempts == ["GET", "GET"], attempts
+    page.unroute("**/api/health")
+    click(".perfRow summary")
+    see(".perfRow[open] div", "Request ID")
+    assert "/api/" not in page.locator("#perfResults").inner_text()
+    page.set_viewport_size({"width": 320, "height": 780})
+    assert page.locator("#sheet").evaluate("s => s.scrollWidth <= s.clientWidth + 1")
+    page.set_viewport_size({"width": 1390, "height": 900})
+    close()
+    attempts.clear()
+    page.route("**/api/books/demo/records/test/payments", busy)
+    status = page.evaluate("""async () => (await PLTraffic.request(
+        "/api/books/demo/records/test/payments", {method: "POST", body: "{}"}
+    )).status""")
+    assert status == 503 and attempts == ["POST"], (status, attempts)
+    page.unroute("**/api/books/demo/records/test/payments")
     click('[data-id="bar"]')
     page.locator("#flow").click(position={"x": 200, "y": 100})
     see("#sheet", "movements")

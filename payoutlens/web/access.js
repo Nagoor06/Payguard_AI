@@ -4,12 +4,12 @@
   const icon = window.drawSymbol;
   const state = $("#gate");
   async function call(endpoint, method = "GET", body) {
-    const res = await fetch("/api/access/" + endpoint, {
+    const res = await PLTraffic.request("/api/access/" + endpoint, {
       method,
       headers: body ? { "Content-Type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,
     });
-    const v = await res.json();
+    const v = await res.json().catch(() => ({}));
     if (!res.ok) throw Error(v.detail || "Unable to open your workspace.");
     return v;
   }
@@ -76,7 +76,9 @@
     $("#rail").removeAttribute("inert");
     return s;
   })().catch((error) => {
-    state.textContent = error.message;
+    state.innerHTML = '<section class="gateRecover"><h1>Workspace unavailable</h1><p role="alert"></p><button class="primary" type="button">Try again</button></section>';
+    state.querySelector("p").textContent = error.message;
+    state.querySelector("button").onclick = () => location.reload();
     return new Promise(() => {});
   });
 })();

@@ -2,6 +2,10 @@
 
 ## Performance follow-up
 
+**Show it in 30 seconds.** Go to Cash planner and back to Overview, then open **Performance → Check API**. Expand Dashboard. A 304 means the current book is unchanged and the browser can reuse its copy. A cache hit means the server found a previously computed response. The queue time shows how long a call waited to start. The total includes the network trip to the first response headers. This view represents one browser tab.
+
+**Explain the trade-off.** In the first test, visitors joined 12 at a time. I added a second test where 128 visitors joined together. Batching the session registrations reduced median p95 sign-in time from 1.15 seconds to 432 ms across three local runs. The initial dashboard still took about 1.4 seconds at p95. The public demo uses one worker. To size a production service I would measure the full page on the target infrastructure with a realistic mix of private books and edits.
+
 I measured the dashboard, cash forecast and invoice risk API together. Rebuilding the same fictional ledger for each guest cost more than serving the underlying calculations. Guests now read a shared, immutable seed until their first change. The API checks the session, company, day, ledger version and scenario before reusing a result. I tested a payment race across two processes and verified the cash delta. Our public demo runs on one free instance. A second configuration uses Redis to share temporary guest changes across replicas.
 
 [Review the measurements, limits and reproduction commands](SCALING.md)

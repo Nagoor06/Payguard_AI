@@ -7,6 +7,7 @@ import json
 import mimetypes
 import os
 import re
+import secrets
 import threading
 import time
 from collections import OrderedDict
@@ -16,7 +17,9 @@ from pathlib import Path
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import MutableHeaders
 
+import access
 import books
 
 
@@ -28,6 +31,12 @@ class Admission:
         self.slots = slots or max(1, min(64, int(os.getenv("PAYOUT_ACTIVE", "12"))))
         self.waiting, self.timeout = waiting, timeout
         self.local = threading.local()
+        self.per_session = max(1, min(8, self.slots - 1))
+        self.limited = JSONResponse(
+            {"detail": "This session already has requests in progress. Please wait a moment."},
+            status_code=429,
+            headers={"Retry-After": "1", "Cache-Control": "no-store"},
+        )
         self.busy = JSONResponse(
             {"detail": "The service is busy. Please try again shortly."},
             status_code=503,
@@ -36,23 +45,60 @@ class Admission:
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
-        if scope["type"] != "http" or not path.startswith("/api/") or path == "/api/health":
+        if scope["type"] != "http" or not path.startswith("/api/"):
             return await self.app(scope, receive, send)
+        arrived = time.perf_counter()
+        waited = 0.0
+
+        async def timed(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["X-Request-ID"] = secrets.token_hex(8)
+                server = headers.get("server-timing", "")
+                headers["Server-Timing"] = f"queue;dur={waited:.1f}" + (
+                    ", " + server if server else ""
+                )
+            await send(message)
+
+        if path == "/api/health":
+            return await self.app(scope, receive, timed)
         state = self.local
         if getattr(state, "loop", None) != asyncio.get_running_loop():
             state.loop = asyncio.get_running_loop()
             state.semaphore = asyncio.Semaphore(self.slots)
             state.count = 0
             state.heavy = asyncio.Semaphore(2)
+            state.enroll = asyncio.Semaphore(max(1, self.slots // 2))
+            state.joining = 0
+            state.clients = {}
+            state.computing = set()
         heavy = path.endswith(("/scan", "/receipts/example", "/recovery", "/ask"))
-        busy = self.busy
-        if state.count >= self.slots + self.waiting:
-            return await busy(scope, receive, send)
+        # No IP-based grouping. Visitors on one office network must remain independent.
+        request = Request(scope)
+        key = access.session_key(request) if request.cookies.get(access.COOKIE) else None
+        joining = path == "/api/access/demo" and scope["method"] == "POST"
+        if key and (
+            state.clients.get(key, 0) >= self.per_session or (heavy and key in state.computing)
+        ):
+            return await self.limited(scope, receive, timed)
+        if state.count >= self.slots + self.waiting or (
+            joining and state.joining >= max(1, self.waiting)
+        ):
+            return await self.busy(scope, receive, timed)
         state.count += 1
+        if joining:
+            state.joining += 1
+        if key:
+            state.clients[key] = state.clients.get(key, 0) + 1
+            if heavy:
+                state.computing.add(key)
         held = []
         try:
             try:
                 async with asyncio.timeout(self.timeout):
+                    if joining:
+                        await state.enroll.acquire()
+                        held.append(state.enroll)
                     # Queue expensive OCR/assistant work before taking a general slot.
                     if heavy:
                         await state.heavy.acquire()
@@ -60,12 +106,22 @@ class Admission:
                     await state.semaphore.acquire()
                     held.append(state.semaphore)
             except TimeoutError:
-                return await busy(scope, receive, send)
-            await self.app(scope, receive, send)
+                waited = (time.perf_counter() - arrived) * 1000
+                return await self.busy(scope, receive, timed)
+            waited = (time.perf_counter() - arrived) * 1000
+            await self.app(scope, receive, timed)
         finally:
             for sem in reversed(held):
                 sem.release()
             state.count -= 1
+            if joining:
+                state.joining -= 1
+            if key:
+                if heavy:
+                    state.computing.discard(key)
+                state.clients[key] -= 1
+                if not state.clients[key]:
+                    del state.clients[key]
 
 
 def gzip_ok(headers):

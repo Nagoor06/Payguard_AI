@@ -2,7 +2,30 @@
 
 The public interview demo runs one FastAPI worker on one free Render web service. It handles bursts by reusing the fictional starting ledger, caching calculated views and bounding work in progress. Two independent processes can share temporary guest sessions through Redis. That option was exercised locally. The public service still uses local storage.
 
-## Local results · 13 December 2026
+## v5.2 · What happens when guests arrive together?
+
+The earlier test opened sessions in groups of 12. The burst test sends 128 session requests together, waits for the group to finish and then requests 128 dashboards. Each visitor then makes five reads in sequence. In all six runs the server completed all 896 requests per run and returned the expected sample balances, forecasts and risk results.
+
+| Phase | v5.1 p95 | v5.2 p95 | v5.1 requests/s | v5.2 requests/s |
+| --- | ---: | ---: | ---: | ---: |
+| Start 128 guest sessions | 1,148 ms | 432 ms | 94.75 | 229.09 |
+| Open 128 dashboards | 1,351 ms | 1,401 ms | 83.29 | 83.75 |
+| Run 640 dashboard, forecast and risk calls | 1,984 ms | 1,320 ms | 125.47 | 136.40 |
+
+Each cell is the median of three local trials per version. In each trial p95 is the time by which 95% of successful requests in that phase finished. Sign-in p95 fell 62%. The median first-dashboard p95 rose by 50 ms (3.7%). The ranges overlap across runs, so the first dashboard remains a target for profiling. The phases run separately and their percentiles cannot be added to estimate a visitor’s total wait.
+
+These tests ran on the same host for both builds, using Python 3.12.16, one Uvicorn worker, temporary SQLite data, no Redis and a local HTTP client. The baseline was [v5.1](https://github.com/Nagoor06/Payguard_AI/tree/68c9c9fd1306dc8ffcdd0af298e77b88b2abb646/payoutlens) with the new load driver. Compare only within this table. The older tests below used a different runtime session. Neither measures public Render capacity, Internet delays, browser rendering or cold starts.
+
+[Raw burst trials](benchmarks/burst-5.2.json) · [Load driver](load_check.py)
+
+### Handling a burst
+
+- The local guest catalog gathers arrivals for 2 ms and inserts session rows in a single transaction, enforcing capacity under the write lock. Only committed rows receive cookies. Each worker keeps one read-only connection and checks expiry on every lookup. Each guest’s financial changes stay in their own book.
+- With the defaults, six of the twelve active API slots can admit new guests at once. Each session cookie may have eight outstanding calls per worker and one expensive request across the assistant, recovery and OCR endpoints. Per-session excess returns 429. This keeps a busy tab from taking all the slots. These limits apply per worker and per cookie. They do not enforce a global limit on visitors.
+- The UI retries a GET once after a 429 or 503 when the server specifies a wait of at most three seconds. A small random delay spreads out retries. Financial submissions are never replayed automatically. A failed startup offers **Try again**.
+- Open **Performance → Check API** to see this tab’s latest 40 calls. The total includes the network trip through the first response headers. Expand a row to inspect queue wait, server time and a random request ID. The chart keeps labels and timings in memory, without URLs, cookies or request bodies. Reloading clears it.
+
+## v5.0 and v5.1 local results · 13 December 2026
 
 A Python 3.12.16 load generator and the real Uvicorn server ran on the same Linux host with nine logical CPUs visible. Each run used a new temporary data directory, one server worker, HTTP keep-alive, gzip and one outstanding request per guest. Startup, enrollment and the first dashboard are separate from the measured loop. This measures HTTP endpoints, without Render's CPU quota, Internet latency or browser rendering. Treat this as a comparison on the same host, not a cloud capacity promise.
 
@@ -52,6 +75,7 @@ The separate Redis test alternates each visitor's requests between two processes
 Use Python 3.12 and install `requirements-test.txt`. The load driver launches a private server on loopback and deletes the synthetic data on exit. It does not accept a public target.
 
 ```sh
+python load_check.py --users 128 --rounds 1 --burst
 python load_check.py --users 16 --rounds 2 --mode read
 python load_check.py --users 16 --rounds 2 --mode write
 python load_check.py --users 256 --rounds 2
@@ -62,7 +86,7 @@ python replica_check.py
 
 For the baseline, run the same load driver from the [v5.0 source directory](https://github.com/Nagoor06/Payguard_AI/tree/0bcf2022d0e494c4cd20ef77192594c4e8edaa89/payoutlens) with its original server files and one worker. Each run prints the enrollment, first-dashboard and measured-loop results. Failed calls are excluded from successful throughput and make the command fail.
 
-The Docker build runs the small read and write workloads in `ci.py`. The checks fail on wrong results, HTTP errors, an initial dashboard above 64 KiB on average, measured p95 above 2 seconds or a measured rate below 8 successful requests/s. These deliberately loose thresholds catch substantial regressions across varying build machines. GitHub Actions also runs `python ci.py --browser --replicas` with Chromium, Tesseract and a local Redis executable.
+The Docker build runs a 24-guest burst and an eight-guest write workload in `ci.py`. The checks fail on duplicate session cookies, wrong results, HTTP errors, burst enrollment p95 above 3 seconds, an initial dashboard above 64 KiB on average, measured p95 above 2 seconds or a measured rate below 8 successful requests/s. These deliberately loose thresholds catch substantial regressions across varying build machines. GitHub Actions also runs `python ci.py --browser --replicas` with Chromium, Tesseract and a local Redis executable.
 
 ## Deployment choices
 
@@ -76,4 +100,3 @@ The Docker build runs the small read and write workloads in `ci.py`. The checks 
 For scale-out, use the same build and clock settings on each replica behind the same HTTPS hostname. Choose a private, dedicated Redis service with adequate memory and no eviction of active data. Supply the same connection string on each replica and verify the health response reports `demo_storage` as `redis`. New requests can then reach any replica. Do not distribute a file-based deployment across independent hosts. Changing the storage backend starts a new set of temporary sessions.
 
 The Redis mode keeps a compressed SQLite image per edited practice book, capped at 4 MiB before compression. A version-checked write commits before the response is sent. A conflicting edit returns HTTP 409 and requires a refresh. The session lifetime remains one hour. Shared guests calculate due reminders on read. Full snapshot writes trade bandwidth for simple isolation at demo scale. Large or durable production ledgers would need shared transactional persistence and benchmarks with realistic private data, write contention, OCR and model traffic. The public profile rejects real company ledgers.
-

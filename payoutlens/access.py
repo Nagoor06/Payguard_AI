@@ -1,10 +1,13 @@
 """Instance owner, business-scoped staff, and isolated temporary interview sessions."""
 
+import asyncio
 import hashlib
+import logging
 import os
 import re
 import secrets
 import sqlite3
+import threading
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -128,15 +131,109 @@ def session_key(request):
     return hashlib.sha256(request.cookies.get(COOKIE, "").encode()).hexdigest()
 
 
+class DemoCatalog:
+    """One WAL reader per worker. Every request still checks the current row and expiry."""
+
+    def __init__(self):
+        self.reader = sqlite3.connect(
+            catalog_path().resolve().as_uri() + "?mode=ro",
+            uri=True,
+            check_same_thread=False,
+            isolation_level=None,
+        )
+        self.lock = threading.Lock()
+        self.pending = []
+        self.writer = None
+
+    def lookup(self, digest):
+        with self.lock:
+            return self.reader.execute(
+                "SELECT org,expiry FROM sessions WHERE digest=? AND expiry>?",
+                (digest, time.time()),
+            ).fetchone()
+
+    @staticmethod
+    def register(records):
+        # Only the catalog is batched. Guest books and financial writes never share a transaction.
+        with catalog() as db:
+            db.execute("BEGIN IMMEDIATE")
+            cleanup(db)
+            free = max(
+                0,
+                guest.capacity() - db.execute("SELECT count(*) FROM sessions").fetchone()[0],
+            )
+            allowed = records[:free]
+            db.executemany("INSERT INTO sessions VALUES (?,?,?,?)", allowed)
+        return len(allowed)
+
+    async def _drain(self):
+        while self.pending:
+            await asyncio.sleep(0.002)
+            batch, self.pending = self.pending, []
+            live = [(record, waiter) for record, waiter in batch if not waiter.cancelled()]
+            if not live:
+                continue
+            try:
+                count = await asyncio.to_thread(self.register, [r for r, _ in live])
+            except Exception as error:
+                # A detached writer must resolve every waiter even on a disk/configuration error.
+                logging.getLogger(__name__).warning(
+                    "Guest registration failed (%s)", type(error).__name__
+                )
+                for _, waiter in live:
+                    if not waiter.done():
+                        waiter.set_exception(guest.Unavailable())
+                continue
+            for i, (_, waiter) in enumerate(live):
+                if not waiter.done():
+                    waiter.set_result(i < count)
+
+    async def enroll(self, response):
+        raw = secrets.token_urlsafe(32)
+        row = (
+            hashlib.sha256(raw.encode()).hexdigest(),
+            "Guest",
+            secrets.token_hex(12),
+            int(time.time()) + guest.TTL,
+        )
+        future = asyncio.get_running_loop().create_future()
+        self.pending.append((row, future))
+        if self.writer is None or self.writer.done():
+            self.writer = asyncio.create_task(self._drain())
+        if not await future:
+            raise guest.full()
+        set_session_cookie(response, raw, guest.TTL)
+
+    async def close(self):
+        if self.writer is not None:
+            await self.writer
+        self.reader.close()
+
+
 def identify(request):
     if not request.cookies.get(COOKIE):
         return None
+    reader = getattr(request.state, "guest_catalog", None)
+    if reader is not None and demo() and not guest.shared():
+        row = reader.lookup(session_key(request))
+        if not row:
+            return None
+        org, expires = row
+        request.state.workspace = guest.Workspace(
+            request, org, date.fromtimestamp(expires - guest.TTL)
+        )
+        return dict(username="Guest", org=org, role="demo", title="Private demo session")
     if demo() and guest.shared():
         workspace = guest.lookup(request, session_key(request))
         if not workspace:
             return None
         request.state.workspace = workspace
-        return dict(username="Guest", org=workspace.org, role="demo", title="Private demo session")
+        return dict(
+            username="Guest",
+            org=workspace.org,
+            role="demo",
+            title="Private demo session",
+        )
     with catalog() as db:
         row = db.execute(
             """SELECT s.org,s.name,s.expiry,u.role,u.active,u.org AS allowed
@@ -149,7 +246,12 @@ def identify(request):
             request.state.workspace = guest.Workspace(
                 request, row["org"], date.fromtimestamp(row["expiry"] - guest.TTL)
             )
-            return dict(username="Guest", org=row["org"], role="demo", title="Private demo session")
+            return dict(
+                username="Guest",
+                org=row["org"],
+                role="demo",
+                title="Private demo session",
+            )
         if not row["active"] or row["role"] != "owner" and row["allowed"] != row["org"]:
             return None
         org = db.execute("SELECT title FROM orgs WHERE id=?", (row["org"],)).fetchone()
@@ -163,7 +265,11 @@ def session_info(person):
             return {"authenticated": False, "setup": False, "temporary": True}
         with catalog() as db:
             first = not db.execute("SELECT 1 FROM users LIMIT 1").fetchone()
-        return {"authenticated": False, "setup": first and not demo(), "temporary": demo()}
+        return {
+            "authenticated": False,
+            "setup": first and not demo(),
+            "temporary": demo(),
+        }
     orgs = []
     if person["role"] == "owner":
         with catalog() as db:
@@ -179,8 +285,17 @@ def issue(db, response, name, org):
     else:
         db.execute(
             "INSERT INTO sessions VALUES (?,?,?,?)",
-            (hashlib.sha256(raw.encode()).hexdigest(), name, org, int(time.time()) + life),
+            (
+                hashlib.sha256(raw.encode()).hexdigest(),
+                name,
+                org,
+                int(time.time()) + life,
+            ),
         )
+    set_session_cookie(response, raw, life)
+
+
+def set_session_cookie(response, raw, life):
     response.set_cookie(
         COOKIE,
         raw,
@@ -216,21 +331,28 @@ def status(request: Request):
 
 
 @router.post("/demo")
-def temporary(request: Request, response: Response):
+async def temporary(request: Request, response: Response):
     if not demo():
         raise HTTPException(404, "Temporary demo mode is off.")
     if request.state.person:
         return {"ok": True}
+    reader = getattr(request.state, "guest_catalog", None)
     if guest.shared():
-        issue(None, response, "Guest", secrets.token_hex(12))
-        return {"ok": True}
+        await asyncio.to_thread(issue, None, response, "Guest", secrets.token_hex(12))
+    elif reader is not None:
+        await reader.enroll(response)
+    else:
+        await asyncio.to_thread(standalone_enroll, response)
+    return {"ok": True}
+
+
+def standalone_enroll(response):
     with catalog() as db:
         db.execute("BEGIN IMMEDIATE")
         cleanup(db)
         if db.execute("SELECT count(*) FROM sessions").fetchone()[0] >= guest.capacity():
             raise guest.full()
         issue(db, response, "Guest", secrets.token_hex(12))
-    return {"ok": True}
 
 
 @router.post("/setup", status_code=201)

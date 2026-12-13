@@ -1,0 +1,221 @@
+{
+  "workload": "python load_check.py --users 128 --rounds 1 --burst",
+  "environment": "CPython 3.12.16 on Linux, HTTP over loopback, one Uvicorn worker, temporary local SQLite, synthetic data. Compare only these paired builds on the same host.",
+  "date": "2026-12-13",
+  "runs": {
+    "5.1.0": [
+      {
+        "enrollment": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 1.41,
+          "good_rps": 90.75,
+          "p50_ms": 833.0,
+          "p95_ms": 1198.52,
+          "p99_ms": 1285.18,
+          "body_bytes": 1408
+        },
+        "first_dashboard": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 1.537,
+          "good_rps": 83.29,
+          "p50_ms": 1050.23,
+          "p95_ms": 1350.95,
+          "p99_ms": 1381.7,
+          "body_bytes": 3705344
+        },
+        "steady": {
+          "requests": 640,
+          "success": 640,
+          "failures": {},
+          "seconds": 5.101,
+          "good_rps": 125.47,
+          "p50_ms": 830.41,
+          "p95_ms": 1983.64,
+          "p99_ms": 2147.74,
+          "body_bytes": 11331072
+        }
+      },
+      {
+        "enrollment": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 0.999,
+          "good_rps": 128.17,
+          "p50_ms": 547.03,
+          "p95_ms": 705.35,
+          "p99_ms": 847.52,
+          "body_bytes": 1408
+        },
+        "first_dashboard": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 1.636,
+          "good_rps": 78.26,
+          "p50_ms": 1012.65,
+          "p95_ms": 1466.35,
+          "p99_ms": 1494.26,
+          "body_bytes": 3705344
+        },
+        "steady": {
+          "requests": 640,
+          "success": 640,
+          "failures": {},
+          "seconds": 7.961,
+          "good_rps": 80.4,
+          "p50_ms": 1391.09,
+          "p95_ms": 2322.79,
+          "p99_ms": 2652.72,
+          "body_bytes": 11331072
+        }
+      },
+      {
+        "enrollment": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 1.351,
+          "good_rps": 94.75,
+          "p50_ms": 816.35,
+          "p95_ms": 1147.95,
+          "p99_ms": 1225.28,
+          "body_bytes": 1408
+        },
+        "first_dashboard": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 1.163,
+          "good_rps": 110.07,
+          "p50_ms": 786.23,
+          "p95_ms": 1011.9,
+          "p99_ms": 1044.01,
+          "body_bytes": 3705344
+        },
+        "steady": {
+          "requests": 640,
+          "success": 640,
+          "failures": {},
+          "seconds": 4.21,
+          "good_rps": 152.01,
+          "p50_ms": 707.38,
+          "p95_ms": 1295.93,
+          "p99_ms": 1366.33,
+          "body_bytes": 11331072
+        }
+      }
+    ],
+    "5.2.0": [
+      {
+        "enrollment": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 0.559,
+          "good_rps": 229.09,
+          "p50_ms": 297.22,
+          "p95_ms": 458.17,
+          "p99_ms": 461.07,
+          "body_bytes": 1408
+        },
+        "first_dashboard": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 1.326,
+          "good_rps": 96.55,
+          "p50_ms": 894.23,
+          "p95_ms": 1172.72,
+          "p99_ms": 1197.8,
+          "body_bytes": 3705344
+        },
+        "steady": {
+          "requests": 640,
+          "success": 640,
+          "failures": {},
+          "seconds": 4.692,
+          "good_rps": 136.4,
+          "p50_ms": 825.88,
+          "p95_ms": 1319.89,
+          "p99_ms": 1412.13,
+          "body_bytes": 11331072
+        }
+      },
+      {
+        "enrollment": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 0.577,
+          "good_rps": 221.71,
+          "p50_ms": 349.76,
+          "p95_ms": 432.31,
+          "p99_ms": 433.93,
+          "body_bytes": 1408
+        },
+        "first_dashboard": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 1.528,
+          "good_rps": 83.75,
+          "p50_ms": 1009.87,
+          "p95_ms": 1401.09,
+          "p99_ms": 1431.33,
+          "body_bytes": 3705344
+        },
+        "steady": {
+          "requests": 640,
+          "success": 640,
+          "failures": {},
+          "seconds": 4.655,
+          "good_rps": 137.49,
+          "p50_ms": 803.37,
+          "p95_ms": 1182.81,
+          "p99_ms": 1283.2,
+          "body_bytes": 11331072
+        }
+      },
+      {
+        "enrollment": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 0.546,
+          "good_rps": 234.37,
+          "p50_ms": 285.5,
+          "p95_ms": 334.14,
+          "p99_ms": 338.43,
+          "body_bytes": 1408
+        },
+        "first_dashboard": {
+          "requests": 128,
+          "success": 128,
+          "failures": {},
+          "seconds": 2.114,
+          "good_rps": 60.55,
+          "p50_ms": 1338.54,
+          "p95_ms": 1988.78,
+          "p99_ms": 2008.09,
+          "body_bytes": 3705344
+        },
+        "steady": {
+          "requests": 640,
+          "success": 640,
+          "failures": {},
+          "seconds": 6.261,
+          "good_rps": 102.22,
+          "p50_ms": 1052.49,
+          "p95_ms": 2120.9,
+          "p99_ms": 2286.59,
+          "body_bytes": 11331072
+        }
+      }
+    ]
+  }
+}

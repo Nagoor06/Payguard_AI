@@ -84,9 +84,12 @@ async def lifespan(app):
     jobs = [] if guest.shared() else [asyncio.create_task(reminder_loop())]
     if cloud.destination():
         jobs.append(asyncio.create_task(archive_loop()))
+    reader = access.DemoCatalog() if access.demo() and not guest.shared() else None
     try:
-        yield
+        yield {"guest_catalog": reader}
     finally:
+        if reader is not None:
+            await reader.close()
         for task in jobs:
             task.cancel()
             with suppress(asyncio.CancelledError):
@@ -96,7 +99,7 @@ async def lifespan(app):
 app = FastAPI(
     lifespan=lifespan,
     title="PayoutLens",
-    version="5.1.0",
+    version="5.2.0",
     docs_url=None,
     redoc_url=None,
     description="Business-scoped USD cash planning, billing and payout investigations. JSON amounts are whole cents. "
@@ -194,7 +197,8 @@ async def dispatch(request: Request, call_next):
             return JSONResponse({"detail": "Request too large."}, 413)
     person = None
     if path.startswith("/api/") and path != "/api/health":
-        person = await run_in_threadpool(access.identify, request)
+        if request.cookies.get(access.COOKIE):
+            person = await run_in_threadpool(access.identify, request)
         if not access.permitted(person, path, request.method):
             return JSONResponse(
                 {

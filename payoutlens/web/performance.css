@@ -1,0 +1,164 @@
+.perfStrip,
+.perfActions,
+.perfChart > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.perfStrip {
+  justify-content: space-between;
+}
+.perfStrip span:first-child {
+  font-weight: 650;
+  background: #eef2f6;
+  color: var(--dim);
+  border-radius: 15px;
+  padding: 5px 10px;
+}
+.perfStrip span.healthy {
+  color: #086657;
+  background: #dcf7ed;
+}
+.perfStrip span:first-child:before,
+.perfChart span:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 6px 1px 0;
+}
+.perfItems {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 18px 0;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.perfItems strong {
+  display: block;
+  font-size: clamp(16px, 4vw, 22px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  margin-top: 4px;
+}
+.perfChart {
+  padding: 16px;
+  background: #f6f9fe;
+  border: 1px solid #e1eafa;
+  border-radius: 13px;
+}
+.perfChart b {
+  font-size: 14px;
+}
+.perfChart small {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+  margin-top: 4px;
+}
+#sheet .perfChart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 12px 0;
+  stroke: none;
+}
+.perfChart .fresh,
+.perfChart span:nth-child(1):before {
+  fill: #2465dc;
+  background: #2465dc;
+}
+.perfChart .cached,
+.perfChart span:nth-child(2):before {
+  fill: #008578;
+  background: #008578;
+}
+.perfChart .failed,
+.perfChart span:nth-child(3):before {
+  fill: #c24139;
+  background: #c24139;
+}
+.perfNote,
+.perfRow > div {
+  font-size: 12px;
+  line-height: 1.58;
+  color: var(--dim);
+  margin: 11px 0;
+}
+.perfRow {
+  border-bottom: 1px solid var(--line);
+}
+.perfRow summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.1fr 1fr auto;
+  gap: 7px;
+  cursor: pointer;
+  padding: 11px 2px;
+  color: var(--ink);
+  font-size: 12px;
+}
+.perfRow summary:hover {
+  background: #f4f8fe;
+}
+.perfRow summary span:first-child:before {
+  content: "›";
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--link);
+  font-weight: 700;
+}
+.perfRow[open] summary span:first-child:before {
+  transform: rotate(90deg);
+}
+.perfRow summary span:nth-child(2) {
+  color: #087462;
+  font-size: 11px;
+}
+.perfRow summary .issue:nth-child(2) {
+  color: #b7322e;
+}
+.perfRow b {
+  font-variant-numeric: tabular-nums;
+}
+.perfActions {
+  padding-bottom: 14px;
+}
+.gateRecover {
+  max-width: 400px;
+  padding: 26px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px #102a5414;
+}
+.gateRecover h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.gateRecover p {
+  color: var(--dim);
+  margin: 14px 0;
+  line-height: 1.5;
+}
+@media (max-width: 420px) {
+  .perfItems {
+    font-size: 10.5px;
+    gap: 6px;
+  }
+  .perfRow summary {
+    font-size: 11px;
+  }
+  .perfChart {
+    padding: 11px;
+  }
+  .perfChart > div {
+    gap: 8px;
+  }
+}
